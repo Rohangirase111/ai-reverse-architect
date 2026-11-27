@@ -8,3 +8,4 @@ node_modules/
 frontend/dist/
 *.bak
 _share_for_ai/
+*.db

@@ -1,0 +1,21 @@
+# Direct dependencies of AI Reverse Architect (pinned to versions in our venv)
+# Install with: python -m pip install -r requirements.txt
+
+# Web API framework (routes, validation, automatic API docs)
+fastapi==0.143.2
+# ASGI server that runs FastAPI (python -m uvicorn backend.main:app --reload)
+uvicorn==0.54.0
+# Lets FastAPI read file and form uploads (POST /api/v1/evidence)
+python-multipart==0.0.32
+# Data models and validation for requests and responses
+pydantic==2.14.1
+# Loads backend/config.py Settings from the .env file
+pydantic-settings==2.16.0
+# Reads the .env file (imported as dotenv)
+python-dotenv==1.2.4
+# Google Gemini SDK (imported as google.genai)
+google-genai==2.33.0
+# Verifies uploaded images are real PNG/JPEG/WebP files (imported as PIL)
+pillow==12.3.0
+# Test runner (python -m pytest tests -q)
+pytest==9.1.1

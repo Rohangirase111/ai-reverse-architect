@@ -1,0 +1,39 @@
+"""Request and response shapes for the multi-agent analysis."""
+
+from typing import Any
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class AgentAnalysisRequest(BaseModel):
+    app_name: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=5000)
+    website_url: str | None = Field(default=None, max_length=2000)
+    repo_url: str | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def require_one_source(self) -> "AgentAnalysisRequest":
+        self.website_url = (self.website_url or "").strip() or None
+        self.repo_url = (self.repo_url or "").strip() or None
+        if not self.website_url and not self.repo_url:
+            raise ValueError("Give a website URL, a GitHub repository URL, or both.")
+        return self
+
+
+class AgentTraceItem(BaseModel):
+    step: str
+    status: str
+    detail: str
+
+
+class AgentAnalysisResponse(BaseModel):
+    app_name: str
+    status: str
+    provider: dict[str, str]
+    trace: list[AgentTraceItem]
+    # Each section keeps the JSON that its agent produced.
+    website: dict[str, Any] | None = None
+    repository: dict[str, Any] | None = None
+    analysis: dict[str, Any] | None = None
+    security: dict[str, Any] | None = None
+    validation: dict[str, Any] | None = None

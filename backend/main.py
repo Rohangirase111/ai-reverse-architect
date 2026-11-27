@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.api.routes import router
 
 from backend.api.auth_routes import auth_router
+from backend.api.agent_routes import agent_router
 app = FastAPI(
     title="AI Reverse Architect",
     description="Analyze application evidence and generate technical documentation.",
@@ -28,7 +29,7 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(auth_router)
-
+app.include_router(agent_router)
 @app.get("/", tags=["System"])
 def home():
     return {

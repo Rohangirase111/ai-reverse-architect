@@ -238,3 +238,87 @@ export async function analyzeApplication(
 
   return response.json() as Promise<AnalysisApiResponse>;
 }
+
+
+
+
+export type AuthUser = { id: number; email: string; display_name: string };
+export type AuthResponse = { token: string; user: AuthUser };
+
+const TOKEN_KEY = "reverse-architect-token";
+
+export function getStoredToken(): string | null {
+  return window.localStorage.getItem(TOKEN_KEY);
+}
+
+export function clearStoredToken(): void {
+  window.localStorage.removeItem(TOKEN_KEY);
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  try {
+    const data: unknown = await response.json();
+    if (typeof data === "object" && data !== null && "detail" in data && typeof data.detail === "string") {
+      return data.detail;
+    }
+  } catch {
+    // The response was not JSON, so use the generic message below.
+  }
+  return `Request failed (${response.status}).`;
+}
+
+async function sendAuthRequest(url: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(url, init);
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response));
+  }
+  return response;
+}
+
+export async function registerAccount(email: string, displayName: string, password: string): Promise<AuthResponse> {
+  const response = await sendAuthRequest(`${API_BASE_URL}/api/v1/auth/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, display_name: displayName, password }),
+  });
+  const auth = (await response.json()) as AuthResponse;
+  window.localStorage.setItem(TOKEN_KEY, auth.token);
+  return auth;
+}
+
+export async function loginAccount(email: string, password: string): Promise<AuthResponse> {
+  const response = await sendAuthRequest(`${API_BASE_URL}/api/v1/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const auth = (await response.json()) as AuthResponse;
+  window.localStorage.setItem(TOKEN_KEY, auth.token);
+  return auth;
+}
+
+export async function logoutAccount(): Promise<void> {
+  const token = getStoredToken();
+  if (token) {
+    await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  }
+  clearStoredToken();
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  const token = getStoredToken();
+  if (!token) {
+    return null;
+  }
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    clearStoredToken();
+    return null;
+  }
+  return (await response.json()) as AuthUser;
+}

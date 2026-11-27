@@ -2,9 +2,20 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
+export type EvidenceSourceType =
+  | "screenshot"
+  | "description"
+  | "repository"
+  | "website"
+  | "figma"
+  | "api_specification"
+  | "other";
+
+export type ClaimType = "observed" | "inferred" | "recommended" | "unknown";
+
 export type EvidenceRecord = {
   evidence_id: string;
-  source_type: string;
+  source_type: EvidenceSourceType;
   description: string;
   source_reference?: string | null;
 };
@@ -56,7 +67,7 @@ export type ApplicationFeature = {
   feature_id: string;
   name: string;
   description: string;
-  claim_type: string;
+  claim_type: ClaimType;
   evidence_ids: string[];
   confidence: number | null;
 };

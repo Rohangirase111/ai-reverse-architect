@@ -207,13 +207,46 @@ def test_request_accepts_website_only():
     assert request.repo_url is None
 
 
-def test_route_rejects_request_without_source():
+# ---- Route tests: login is required. Fake session lookup, so the real database is not touched. ----
+
+GOOD_HEADERS = {"Authorization": "Bearer good-token"}
+ANALYSIS_BODY = {"app_name": "Shop", "website_url": "https://shop.example"}
+
+
+def fake_session_user_id(token: str, db_path=None):
+    return 7 if token == "good-token" else None
+
+
+def test_route_requires_login(monkeypatch):
+    monkeypatch.setattr(agent_routes, "session_user_id", fake_session_user_id)
+    monkeypatch.setattr(agent_routes, "run_agent_analysis", lambda request, nodes=None: pytest.fail("agents must not run"))
     client = TestClient(app)
-    response = client.post("/api/v1/agent-analyses", json={"app_name": "Shop"})
+    response = client.post("/api/v1/agent-analyses", json=ANALYSIS_BODY)
+    assert response.status_code == 401
+
+
+def test_route_rejects_unknown_token(monkeypatch):
+    monkeypatch.setattr(agent_routes, "session_user_id", fake_session_user_id)
+    monkeypatch.setattr(agent_routes, "run_agent_analysis", lambda request, nodes=None: pytest.fail("agents must not run"))
+    client = TestClient(app)
+    response = client.post(
+        "/api/v1/agent-analyses",
+        json=ANALYSIS_BODY,
+        headers={"Authorization": "Bearer wrong-token"},
+    )
+    assert response.status_code == 401
+
+
+def test_route_rejects_request_without_source(monkeypatch):
+    monkeypatch.setattr(agent_routes, "session_user_id", fake_session_user_id)
+    client = TestClient(app)
+    response = client.post("/api/v1/agent-analyses", json={"app_name": "Shop"}, headers=GOOD_HEADERS)
     assert response.status_code == 422
 
 
 def test_route_returns_payload_from_agent_run(monkeypatch):
+    monkeypatch.setattr(agent_routes, "session_user_id", fake_session_user_id)
+
     def fake_run(request, nodes=None):
         return {
             "app_name": "Shop",
@@ -229,10 +262,7 @@ def test_route_returns_payload_from_agent_run(monkeypatch):
 
     monkeypatch.setattr(agent_routes, "run_agent_analysis", fake_run)
     client = TestClient(app)
-    response = client.post(
-        "/api/v1/agent-analyses",
-        json={"app_name": "Shop", "website_url": "https://shop.example"},
-    )
+    response = client.post("/api/v1/agent-analyses", json=ANALYSIS_BODY, headers=GOOD_HEADERS)
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "complete"

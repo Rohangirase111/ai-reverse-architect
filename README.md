@@ -17,8 +17,9 @@ Every statement in the output shows a label (observed, inferred, or unknown) and
 - Account registration, login, and logout (email and password).
 - Multi-agent analysis from a public website URL, a public GitHub repository URL, or both.
 - The agent trace, so you can see each step and whether it passed.
+- Saved runs: each finished run is saved to your account and listed on the Multi-agent analysis page. Each account can start 5 runs in 24 hours.
 - Report downloads: Markdown, JSON, and manifest.json, with Mermaid diagrams.
-- Automated tests. Offline tests need no Gemini key.
+- Automated tests. Offline tests need no Gemini key and use a temporary database.
 
 ## What is not built yet
 
@@ -26,6 +27,7 @@ Every statement in the output shows a label (observed, inferred, or unknown) and
 - Users and journeys, business rules, and cost estimates (estimates would be labelled heuristic).
 - Comparison with other apps.
 - PDF and ZIP export.
+- Deleting your account or saved runs from inside the app.
 - Penetration testing. The security reviewer only reads public text and files.
 - Figma input, RAG (ChromaDB), Playwright, and Ollama (not implemented).
 
@@ -79,14 +81,18 @@ From the project root:
 
 python -m pytest tests -q
 
+The tests use temporary databases, so they do not change storage/app.db.
+
 ## Data and resets
 
 - Local data is stored in storage/app.db (SQLite). It may reset. Do not rely on it for anything you need to keep.
 - Screenshots you upload are stored in storage/uploads/.
+- Saved runs are stored in the same database.
 - Do not upload confidential material. See PRIVACY.md.
 
 ## Limits
 
+- Each account can start 5 multi-agent runs in 24 hours. Failed runs count too.
 - The Gemini free tier has a daily quota. Each agent run makes several Gemini calls.
 - Only public pages and public GitHub files are read.
 - Output is AI-generated and checked by rules. Read it critically and check the sources.

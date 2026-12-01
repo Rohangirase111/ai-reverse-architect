@@ -6,6 +6,7 @@ This notice explains what AI Reverse Architect stores and sends. It is written f
 
 - Account data: your name, your email address, and a password hash. The password itself is never stored. The hash uses PBKDF2-SHA256 with 100,000 iterations.
 - Login sessions: a SHA-256 hash of your session token and an expiry time of 24 hours. The token itself is not stored.
+- Saved agent runs: each finished multi-agent run is saved for your account. The saved result holds the report text, the sources read, and the agent trace. A run that fails is saved with no content, so it still counts toward your daily limit.
 - Uploaded screenshots (Analysis page): saved in storage/uploads/ on the machine that runs the backend.
 
 ## What is sent to Google Gemini
@@ -17,13 +18,13 @@ This notice explains what AI Reverse Architect stores and sends. It is written f
 
 Google processes this content under its Gemini API terms. This project does not control how Google handles it.
 
-## What is not stored yet
+## Daily limit
 
-- Agent runs are not saved to the database yet. A run stays on the page until you leave it or start another run. Saving runs per user is planned.
+Each account can start 5 multi-agent runs in 24 hours. Failed runs count too. The limit exists because each run uses your Gemini quota.
 
 ## Deleting your data
 
-- Deleting your account and your data from inside the app is NOT built yet. Until it is, ask the project owner to delete your account and any uploaded files.
+- Deleting your account, your saved runs, and your uploads from inside the app is NOT built yet. Until it is, ask the project owner to delete them for you.
 
 ## Rules for students
 

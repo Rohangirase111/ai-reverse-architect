@@ -1,38 +1,55 @@
 # Privacy notice
 
-This notice explains what AI Reverse Architect stores and sends. It is written for students and testers.
+This notice explains what AI Reverse Architect stores, what it sends to outside services, and what you should not upload. It describes the app as it works now. It is written for a student project and is not legal advice.
 
-## What is stored
+## What the app stores
 
-- Account data: your name, your email address, and a password hash. The password itself is never stored. The hash uses PBKDF2-SHA256 with 100,000 iterations.
-- Login sessions: a SHA-256 hash of your session token and an expiry time of 24 hours. The token itself is not stored.
-- Saved agent runs: each finished multi-agent run is saved for your account. The saved result holds the report text, the sources read, and the agent trace. A run that fails is saved with no content, so it still counts toward your daily limit.
-- Uploaded screenshots (Analysis page): saved in storage/uploads/ on the machine that runs the backend.
+- **Your account:** email address, display name and a password hash. The password itself is never stored. The hash uses PBKDF2-SHA256 with 100,000 iterations.
+- **Your sessions:** a login token is stored only as a SHA-256 hash. It expires after 24 hours.
+- **Your saved runs:** the app name, description, the website and repository addresses you entered, and the report the app produced (trace, sections, labels, sources and diagram code). Each run belongs to the account that created it, and other accounts cannot open it.
+- **Your daily run count:** every run counts against your daily limit, including runs that fail. The limit is 5 runs a day on a local install and 50 a day on the live site.
 
-## What is sent to Google Gemini
+Where it is stored:
 
-- Text you enter (app name and description).
-- Text read from the public website URL you give.
-- Text read from the public GitHub files you give (a small selection of files, with secrets redacted where the code can detect them).
-- Uploaded screenshots, when they are used in an analysis.
+- Live site: accounts and saved runs are kept in a PostgreSQL database hosted by Neon.
+- Local install: a SQLite file at storage/app.db on your own computer.
 
-Google processes this content under its Gemini API terms. This project does not control how Google handles it.
+## What is sent to outside services
 
-## Daily limit
+The app sends data to Google's Gemini API to produce the analysis. Depending on what you give it, this can include:
 
-Each account can start 5 multi-agent runs in 24 hours. Failed runs count too. The limit exists because each run uses your Gemini quota.
+- the app name and description you typed;
+- text read from the public website address you gave;
+- text from up to 8 public files in the GitHub repository you gave (about 40,000 characters in total);
+- up to 10 screenshots you upload (each up to 5 MB). These are sent to Gemini so it can read the text and layout in them. The app keeps the text it reads from them in the saved run.
 
-## Deleting your data
+Google processes this data under its own terms for the Gemini API. The app checks the model's answers against the sources, but the model can still make mistakes.
 
-- Deleting your account, your saved runs, and your uploads from inside the app is NOT built yet. Until it is, ask the project owner to delete them for you.
+Hosting: the frontend runs on Vercel, the backend on Render and the database on Neon. These providers keep their own service logs and backups under their own policies.
 
-## Rules for students
+## What the app reads from websites and repositories
 
-- Use only public websites and public repositories.
-- Do not upload confidential, personal, or private material. This includes passwords, API keys, customer data, and company documents.
-- Do not paste your own Gemini API key into the app. The key belongs only in the .env file.
-- Output is AI-generated. Check the sources before you rely on it.
+- Only public web pages, over HTTP or HTTPS.
+- It checks robots.txt before reading a page and stops if the site does not allow it.
+- It does not log in, solve CAPTCHAs or bypass blocks. If a site returns 401, 403 or 429, the app stops.
+- It never runs code from a repository. It reads text files only and skips build folders and virtual environments.
+- The app tries to hide text that looks like a key or password. This is a pattern check, so it can miss some secrets.
 
-## Public use
+## What you should not upload
 
-If the app is put on the internet, this notice must be updated to name the hosting services and where they are located.
+- Confidential school or company material, or anything you are not allowed to share.
+- Passwords, API keys, database connection strings, or personal data about other people.
+- Anything you would not want Google to process.
+
+The demo account listed in the README is public. Do not put private data into it.
+
+## What you can and cannot do yet
+
+- You can create an account, sign in and out, and open your own saved runs.
+- You cannot yet delete your account or your data inside the app. To ask for deletion, open an issue at https://github.com/Rohangirase111/ai-reverse-architect/issues.
+
+## Not built yet
+
+- Deleting accounts or saved runs inside the app.
+- Exporting all of your data in one file.
+- Security testing of the websites or repositories you analyse. The app is not a penetration test. Security items in a report are concerns to check, not confirmed findings.

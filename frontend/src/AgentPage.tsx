@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { runAgentAnalysis, type AgentAnalysisResult } from "./agentApi";
+import { ArchitectureItems } from "./ArchitectureItems";
 import { ReportDownloads } from "./ReportDownloads";
 import { SavedRuns } from "./SavedRuns";
 import "./AgentPage.css";
@@ -63,7 +64,6 @@ function RepositoryPart({ repository }: { repository: AgentAnalysisResult["repos
   return (
     <>
       <p>{repository.overview}</p>
-
       <h4>Reading order</h4>
       {readingOrder.length === 0 ? (
         <EmptyNote text="No reading order was returned." />
@@ -76,7 +76,6 @@ function RepositoryPart({ repository }: { repository: AgentAnalysisResult["repos
           ))}
         </ol>
       )}
-
       <h4>File guide</h4>
       {fileGuide.length === 0 ? (
         <EmptyNote text="No file explanations were returned." />
@@ -89,7 +88,6 @@ function RepositoryPart({ repository }: { repository: AgentAnalysisResult["repos
           ))}
         </ul>
       )}
-
       <h4>How the code flows</h4>
       {flow.length === 0 ? (
         <EmptyNote text="No flow steps were returned." />
@@ -105,7 +103,6 @@ function RepositoryPart({ repository }: { repository: AgentAnalysisResult["repos
           ))}
         </ol>
       )}
-
       <h4>Glossary</h4>
       {glossary.length === 0 ? (
         <EmptyNote text="No terms were explained." />
@@ -119,7 +116,6 @@ function RepositoryPart({ repository }: { repository: AgentAnalysisResult["repos
           ))}
         </dl>
       )}
-
       <h4>Beginner checklist</h4>
       {checklist.length === 0 ? (
         <EmptyNote text="No checklist was returned." />
@@ -143,7 +139,6 @@ function SecurityPart({ security }: { security: AgentAnalysisResult["security"] 
   return (
     <>
       {security.disclaimer && <p className="agent-warning">{security.disclaimer}</p>}
-
       <h4>Potential concerns</h4>
       {concerns.length === 0 ? (
         <EmptyNote text="No potential concerns were listed from the text that was read." />
@@ -159,7 +154,6 @@ function SecurityPart({ security }: { security: AgentAnalysisResult["security"] 
           ))}
         </ul>
       )}
-
       <h4>Edge cases</h4>
       {edgeCases.length === 0 ? (
         <EmptyNote text="No edge cases were listed." />
@@ -210,11 +204,9 @@ function AgentResults({ result }: { result: AgentAnalysisResult }) {
           Status: <strong>{result.status}</strong>. Provider: {result.provider.name}, model {result.provider.model}.
         </p>
       </Section>
-
       <Section title="Download report">
         <ReportDownloads result={result} />
       </Section>
-
       <Section title="Agent trace">
         {result.trace.length === 0 ? (
           <EmptyNote text="The trace is empty." />
@@ -228,37 +220,26 @@ function AgentResults({ result }: { result: AgentAnalysisResult }) {
           </ol>
         )}
       </Section>
-
       <Section title="Website">
         <WebsitePart website={result.website} />
       </Section>
-
       <Section title="Repository">
         <RepositoryPart repository={result.repository} />
       </Section>
-
       <Section title="Architecture analysis">
         {result.analysis ? (
           <>
             <p>{result.analysis.summary}</p>
-            {result.analysis.features.length > 0 && (
-              <ul className="agent-list">
-                {result.analysis.features.map((feature, index) => (
-                  <li key={index}>{feature}</li>
-                ))}
-              </ul>
-            )}
+            <ArchitectureItems analysis={result.analysis} />
             {result.analysis.note && <p className="agent-source">{result.analysis.note}</p>}
           </>
         ) : (
           <EmptyNote text="The architecture analyst did not return a result." />
         )}
       </Section>
-
       <Section title="Security and edge cases">
         <SecurityPart security={result.security} />
       </Section>
-
       <Section title="Validation">
         <ValidationPart validation={result.validation} />
       </Section>
@@ -284,7 +265,6 @@ export function AgentPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
-
     if (!appName.trim()) {
       setErrorMessage("Enter an app name.");
       return;
@@ -293,7 +273,6 @@ export function AgentPage() {
       setErrorMessage("Enter a website URL, a GitHub repository URL, or both.");
       return;
     }
-
     setIsRunning(true);
     setResult(null);
     try {
@@ -325,9 +304,7 @@ export function AgentPage() {
           or confidential material.
         </p>
       </header>
-
       <SavedRuns refreshKey={refreshKey} onOpen={handleOpen} />
-
       <form className="agent-form" onSubmit={handleSubmit}>
         <label>
           App name
@@ -364,7 +341,6 @@ export function AgentPage() {
           {isRunning ? "Agents are running..." : "Run agents"}
         </button>
       </form>
-
       {errorMessage && <p className="agent-error" role="alert">{errorMessage}</p>}
       {isRunning && <p className="agent-running">Agents are running. This can take a minute or more.</p>}
       {result && <AgentResults result={result} />}

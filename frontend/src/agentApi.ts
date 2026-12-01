@@ -51,12 +51,47 @@ export interface RepositoryResult {
   beginner_checklist?: string[];
 }
 
+// The label the model gave an architecture item. "recommended" is a suggestion, not from the source.
+export type ClaimLabel = "observed" | "inferred" | "unknown" | "recommended";
+
+export interface ModelEvidence {
+  evidence_id: string;
+  source_type: string;
+  description: string;
+  source_reference: string;
+}
+
+export interface ModelFeature {
+  feature_id: string;
+  name: string;
+  description: string;
+  claim_type: ClaimLabel;
+  evidence_ids: string[];
+  confidence: number;
+}
+
+export interface ModelComponent {
+  component_id: string;
+  name: string;
+  description?: string;
+  claim_type?: ClaimLabel;
+  evidence_ids?: string[];
+}
+
+export interface ApplicationModelResult {
+  app_name: string;
+  features?: ModelFeature[];
+  components?: ModelComponent[];
+  evidence?: ModelEvidence[];
+}
+
 export interface AnalysisResult {
   app_name: string;
   summary: string;
   features: string[];
   status: string;
   note: string;
+  application_model?: ApplicationModelResult | null;
 }
 
 export interface SecurityConcern {

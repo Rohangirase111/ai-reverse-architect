@@ -6,13 +6,20 @@ This notice explains what AI Reverse Architect stores, what it sends to outside 
 
 - **Your account:** email address, display name and a password hash. The password itself is never stored. The hash uses PBKDF2-SHA256 with 100,000 iterations.
 - **Your sessions:** a login token is stored only as a SHA-256 hash. It expires after 24 hours.
-- **Your saved runs:** the app name, description, the website and repository addresses you entered, and the report the app produced (trace, sections, labels, sources and diagram code). Each run belongs to the account that created it, and other accounts cannot open it.
-- **Your daily run count:** every run counts against your daily limit, including runs that fail. The limit is 5 runs a day on a local install and 50 a day on the live site.
+- **Your saved runs:** the app name, description, the website and repository addresses you entered, and the report the app produced (trace, sections, labels, sources, the text read from screenshots and diagram code). Each run belongs to the account that created it, and other accounts cannot open it.
+- **Your daily run count:** every multi-agent run counts against your daily limit, including runs that fail. The limit is 5 runs a day on a local install and 50 a day on the live site.
+- **Uploaded screenshot files (older Analysis page only):** the older single Analysis page saves the image files you upload in a storage/uploads folder on the computer or server that runs the backend. On the live site that folder is on Render's temporary disk, so files may disappear when the service restarts. This page will be removed in a later update.
 
 Where it is stored:
 
 - Live site: accounts and saved runs are kept in a PostgreSQL database hosted by Neon.
 - Local install: a SQLite file at storage/app.db on your own computer.
+
+## Screenshots on the multi-agent page
+
+- The multi-agent page does not save the image files. It sends them to Gemini so it can read the text and layout, then keeps only the text it read, in the saved run.
+- Up to 10 screenshots, each up to 5 MB.
+- The model's reading of a screenshot can be wrong. Check it against the image before you rely on it.
 
 ## What is sent to outside services
 
@@ -21,7 +28,7 @@ The app sends data to Google's Gemini API to produce the analysis. Depending on 
 - the app name and description you typed;
 - text read from the public website address you gave;
 - text from up to 8 public files in the GitHub repository you gave (about 40,000 characters in total);
-- up to 10 screenshots you upload (each up to 5 MB). These are sent to Gemini so it can read the text and layout in them. The app keeps the text it reads from them in the saved run.
+- screenshots you upload to the multi-agent page (see above).
 
 Google processes this data under its own terms for the Gemini API. The app checks the model's answers against the sources, but the model can still make mistakes.
 
@@ -46,7 +53,7 @@ The demo account listed in the README is public. Do not put private data into it
 ## What you can and cannot do yet
 
 - You can create an account, sign in and out, and open your own saved runs.
-- You cannot yet delete your account or your data inside the app. To ask for deletion, open an issue at https://github.com/Rohangirase111/ai-reverse-architect/issues.
+- You cannot yet delete your account, your saved runs or uploaded files inside the app. To ask for deletion, open an issue at https://github.com/Rohangirase111/ai-reverse-architect/issues.
 
 ## Not built yet
 

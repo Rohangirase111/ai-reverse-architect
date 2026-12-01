@@ -15,8 +15,8 @@ function LabelTag({ claim }: { claim: ClaimLabel | undefined }) {
   return <span className="agent-label">{labelText(claim)}</span>;
 }
 
-// Names the sources for one item. If the model did not link the item to a
-// source, the item lists every source that was read, so no item is left blank.
+// Names the sources linked to one item. The item never lists every source,
+// because that would not show which source supports the statement.
 function sourceNames(ids: string[] | undefined, model: ApplicationModelResult): string {
   const evidence = model.evidence ?? [];
   const linked = (ids ?? []).map((id) => {
@@ -27,11 +27,15 @@ function sourceNames(ids: string[] | undefined, model: ApplicationModelResult): 
   if (uniqueLinked.length > 0) {
     return uniqueLinked.join("; ");
   }
-  const allSources = Array.from(new Set(evidence.map((item) => item.source_reference || item.evidence_id)));
-  if (allSources.length === 0) {
-    return "none listed";
+  return "not linked by the model. Check this item against the sources before you rely on it.";
+}
+
+// A recommended item is a suggestion, so it has no source by design.
+function sourceLine(claim: ClaimLabel | undefined, ids: string[] | undefined, model: ApplicationModelResult): string {
+  if (claim === "recommended") {
+    return "none (a suggestion, not taken from the sources)";
   }
-  return `not linked to one source. All sources read: ${allSources.join("; ")}`;
+  return sourceNames(ids, model);
 }
 
 // Shows the description only when it adds something beyond the name.
@@ -41,7 +45,6 @@ function describe(name: string, description: string | undefined): string {
 
 export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
   const model = analysis.application_model;
-
   if (!model) {
     return (
       <>
@@ -66,6 +69,7 @@ export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
         observed = read from a file or page. inferred = the agent's conclusion. unknown = not enough evidence.
         recommended = a suggestion, not from the source.
       </p>
+
       <h4>Features</h4>
       {features.length === 0 ? (
         <p className="agent-empty">No features were listed.</p>
@@ -75,11 +79,12 @@ export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
             <li key={`${feature.feature_id}-${index}`}>
               <LabelTag claim={feature.claim_type} /> <strong>{feature.name}</strong>
               {describe(feature.name, feature.description)}
-              <div className="agent-source">Source: {sourceNames(feature.evidence_ids, model)}</div>
+              <div className="agent-source">Source: {sourceLine(feature.claim_type, feature.evidence_ids, model)}</div>
             </li>
           ))}
         </ul>
       )}
+
       <h4>Components</h4>
       {components.length === 0 ? (
         <p className="agent-empty">No components were listed.</p>
@@ -89,7 +94,7 @@ export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
             <li key={`${component.component_id}-${index}`}>
               <LabelTag claim={component.claim_type} /> <strong>{component.name}</strong>
               {describe(component.name, component.description)}
-              <div className="agent-source">Source: {sourceNames(component.evidence_ids, model)}</div>
+              <div className="agent-source">Source: {sourceLine(component.claim_type, component.evidence_ids, model)}</div>
             </li>
           ))}
         </ul>

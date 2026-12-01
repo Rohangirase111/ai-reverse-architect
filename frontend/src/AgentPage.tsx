@@ -296,7 +296,7 @@ export function AgentPage() {
       <header className="agent-header">
         <h2>Multi-agent analysis</h2>
         <p>
-          Five AI agents read a public website and/or a public GitHub repository, then check each other's work.
+          Six AI agents read a public website and/or a public GitHub repository, then check each other's work.
           Each statement shows its label and its source.
         </p>
         <p className="agent-warning">

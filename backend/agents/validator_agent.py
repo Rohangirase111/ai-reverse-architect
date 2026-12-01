@@ -13,6 +13,10 @@ FORBIDDEN_PHRASES = (
     "security audit passed",
 )
 
+# Labels the architecture step may use for features and components.
+# "recommended" is allowed because the report shows it as "not from the source".
+MODEL_ITEM_LABELS = ("observed", "inferred", "unknown", "recommended")
+
 
 def _add_references(sources: set[str], items: list[dict]) -> None:
     """Adds each item's readable reference (for example a file URL), so it can be cited."""
@@ -61,6 +65,40 @@ def _check_labelled(name: str, text: object, label: object, source: object, know
     return problems
 
 
+def _model_item_problems(model: dict, everything_known: set[str]) -> tuple[list[str], int]:
+    """Checks the evidence list, features and components from the architecture step.
+    Each feature and component needs an allowed label and must name evidence that exists.
+    Returns (problems, number of checks run).
+    """
+    problems: list[str] = []
+    checks = 0
+    evidence = list_of_dicts(model.get("evidence"))
+    evidence_ids = {str(item.get("evidence_id", "")) for item in evidence}
+    for number, item in enumerate(evidence, start=1):
+        checks += 1
+        reference = str(item.get("source_reference", "")).strip()
+        # Evidence without a link (for example the user's own description) is not checked here.
+        if reference and reference not in everything_known:
+            problems.append(f"Model evidence {number} cites a source that was not read: {reference!r}.")
+    for kind, key in (("Feature", "features"), ("Component", "components")):
+        for number, item in enumerate(list_of_dicts(model.get(key)), start=1):
+            checks += 1
+            name = str(item.get("name", "")).strip() or "unnamed"
+            label = item.get("claim_type")
+            if label not in MODEL_ITEM_LABELS:
+                problems.append(f"{kind} {number} ({name}) has an invalid label {label!r}.")
+            if label == "recommended":
+                continue  # a suggestion, so no source is required
+            linked = list_of_strings(item.get("evidence_ids"))
+            if not linked:
+                problems.append(f"{kind} {number} ({name}) names no source.")
+            for evidence_id in linked:
+                checks += 1
+                if evidence_id not in evidence_ids:
+                    problems.append(f"{kind} {number} ({name}) cites evidence that does not exist: {evidence_id!r}.")
+    return problems, checks
+
+
 def _requested_source_problems(state: AgentState) -> list[str]:
     """Reports a requested source that did not produce a result. Never passes it silently."""
     problems: list[str] = []
@@ -107,40 +145,39 @@ def validator_agent(state: AgentState) -> dict:
     elif not str(analysis.get("summary", "")).strip():
         problems.append("Architecture analysis has an empty summary.")
 
+    if isinstance(analysis, dict) and isinstance(analysis.get("application_model"), dict):
+        model_problems, model_checks = _model_item_problems(analysis["application_model"], everything_known)
+        problems += model_problems
+        checks += model_checks
+
     for number, item in enumerate(list_of_dicts(website.get("items")), start=1):
         checks += 1
         problems += _check_labelled(
             f"Website item {number}", item.get("claim"), item.get("label"), item.get("source"), website_known
         )
-
     for number, item in enumerate(list_of_dicts(repository.get("file_guide")), start=1):
         checks += 1
         problems += _check_labelled(
             f"File guide item {number}", item.get("explanation"), item.get("label"), item.get("path"), repo_known
         )
-
     for path in list_of_strings(repository.get("reading_order")):
         checks += 1
         if path not in repo_known:
             problems.append(f"Reading order names a file that was not read: {path!r}.")
-
     for number, step in enumerate(list_of_dicts(repository.get("flow")), start=1):
         for path in list_of_strings(step.get("files")):
             checks += 1
             if path not in repo_known:
                 problems.append(f"Flow step {number} names a file that was not read: {path!r}.")
-
     for number, term in enumerate(list_of_dicts(repository.get("glossary")), start=1):
         checks += 1
         if not str(term.get("meaning", "")).strip():
             problems.append(f"Glossary term {number} has no meaning.")
-
     for number, item in enumerate(list_of_dicts(journeys.get("items")), start=1):
         checks += 1
         problems += _check_labelled(
             f"Users and journeys item {number}", item.get("text"), item.get("label"), item.get("source"), everything_known
         )
-
     for number, concern in enumerate(list_of_dicts(security.get("concerns")), start=1):
         checks += 1
         if str(concern.get("source")) not in everything_known:

@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pytest
@@ -14,19 +13,34 @@ class FakeAIProvider:
         self.text_calls = []
         self.image_calls = []
 
+    def get_response(self, evidence_id):
+        return f"""
+        {{
+            "purpose": "A task management application",
+            "technologies": [],
+            "features": [
+                {{
+                    "feature_id": "feature_1",
+                    "name": "Create tasks",
+                    "description": "Users can create tasks.",
+                    "claim_type": "observed",
+                    "evidence_ids": ["{evidence_id}"],
+                    "confidence": 0.95
+                }}
+            ],
+            "components": [],
+            "relationships": [],
+            "uncertainties": []
+        }}
+        """
+
     def analyze_text(self, prompt):
         self.text_calls.append(prompt)
-        return (
-            '{"summary": "A task app", '
-            '"features": ["Create tasks"]}'
-        )
+        return self.get_response("description-1")
 
     def analyze_images(self, prompt, image_paths):
         self.image_calls.append((prompt, image_paths))
-        return (
-            '{"summary": "A task app with a visual interface", '
-            '"features": ["Create tasks", "View task screen"]}'
-        )
+        return self.get_response("ev_test_screenshot")
 
 
 def make_request(evidence=None):
@@ -54,6 +68,7 @@ def test_screenshot_is_sent_to_image_provider(
 ):
     upload_dir = tmp_path / "storage" / "uploads"
     upload_dir.mkdir(parents=True)
+
     screenshot = upload_dir / "screen.png"
     screenshot.write_bytes(b"test image placeholder")
 
@@ -67,6 +82,7 @@ def test_screenshot_is_sent_to_image_provider(
     )
 
     provider = FakeAIProvider()
+
     monkeypatch.setattr(
         analysis_service, "get_ai_provider", lambda: provider
     )
@@ -78,6 +94,7 @@ def test_screenshot_is_sent_to_image_provider(
     result = analysis_service.analyze_application(request)
 
     assert result.status == "completed"
+    assert result.application_model is not None
     assert len(provider.image_calls) == 1
     assert provider.text_calls == []
     assert provider.image_calls[0][1] == [screenshot.resolve()]
@@ -99,6 +116,7 @@ def test_missing_screenshot_is_rejected(
     )
 
     provider = FakeAIProvider()
+
     monkeypatch.setattr(
         analysis_service, "get_ai_provider", lambda: provider
     )
@@ -137,6 +155,7 @@ def test_screenshot_path_outside_upload_directory_is_rejected(
     )
 
     provider = FakeAIProvider()
+
     monkeypatch.setattr(
         analysis_service, "get_ai_provider", lambda: provider
     )
@@ -156,6 +175,7 @@ def test_screenshot_path_outside_upload_directory_is_rejected(
 
 def test_text_only_request_uses_text_provider(monkeypatch):
     provider = FakeAIProvider()
+
     monkeypatch.setattr(
         analysis_service, "get_ai_provider", lambda: provider
     )
@@ -163,6 +183,7 @@ def test_text_only_request_uses_text_provider(monkeypatch):
     result = analysis_service.analyze_application(make_request())
 
     assert result.status == "completed"
+    assert result.application_model is not None
     assert len(provider.text_calls) == 1
     assert provider.image_calls == []
 

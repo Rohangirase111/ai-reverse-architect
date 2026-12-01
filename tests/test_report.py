@@ -124,7 +124,7 @@ def test_manifest_lists_files_and_steps():
     assert names == ["report.md", "analysis.json", "manifest.json"]
     assert manifest["agent_steps"][0] == {"step": "start", "status": "started"}
     assert "https://github.com/x/y/blob/main/README.md" in manifest["sources_read"]
-    assert "Users and journeys" in manifest["sections_not_built"]
+    assert "Users and journeys" not in manifest["sections_not_built"]
 
 
 def test_unsafe_component_ids_are_made_safe():

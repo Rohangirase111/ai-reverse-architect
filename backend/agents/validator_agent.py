@@ -1,5 +1,4 @@
 """Agent 5: Independent Validator and Critic. Plain Python checks. No AI is used here."""
-
 import json
 
 from backend.agents.common import list_of_dicts, list_of_strings, trace_item
@@ -67,7 +66,6 @@ def _requested_source_problems(state: AgentState) -> list[str]:
     problems: list[str] = []
     repository = state.get("repository") or {}
     website = state.get("website") or {}
-
     if state.get("repo_url") and repository.get("status") != "done":
         reason = str(repository.get("reason", "")).strip()
         status = repository.get("status", "missing")
@@ -75,26 +73,23 @@ def _requested_source_problems(state: AgentState) -> list[str]:
         if reason:
             message += f" Reason: {reason}"
         problems.append(message)
-
     if website.get("status") == "failed":
         reason = str(website.get("reason", "")).strip()
         message = "The website was requested but its analysis failed."
         if reason:
             message += f" Reason: {reason}"
         problems.append(message)
-
     return problems
 
 
 def validator_agent(state: AgentState) -> dict:
     problems: list[str] = []
     checks = 0
-
     analysis = state.get("analysis")
     website = state.get("website") or {}
     repository = state.get("repository") or {}
     security = state.get("security") or {}
-
+    journeys = state.get("journeys") or {}
     website_known = website_sources(state)
     repo_known = repository_sources(state)
     everything_known = website_known | repo_known
@@ -140,6 +135,12 @@ def validator_agent(state: AgentState) -> dict:
         if not str(term.get("meaning", "")).strip():
             problems.append(f"Glossary term {number} has no meaning.")
 
+    for number, item in enumerate(list_of_dicts(journeys.get("items")), start=1):
+        checks += 1
+        problems += _check_labelled(
+            f"Users and journeys item {number}", item.get("text"), item.get("label"), item.get("source"), everything_known
+        )
+
     for number, concern in enumerate(list_of_dicts(security.get("concerns")), start=1):
         checks += 1
         if str(concern.get("source")) not in everything_known:
@@ -149,7 +150,13 @@ def validator_agent(state: AgentState) -> dict:
 
     checks += 1
     text = json.dumps(
-        {"analysis": analysis, "website": website, "repository": repository, "security": security},
+        {
+            "analysis": analysis,
+            "website": website,
+            "repository": repository,
+            "security": security,
+            "journeys": journeys,
+        },
         default=str,
     ).lower()
     for phrase in FORBIDDEN_PHRASES:

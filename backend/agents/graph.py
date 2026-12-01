@@ -1,17 +1,16 @@
-"""The LangGraph workflow that connects the five agents.
-
+"""The LangGraph workflow that connects the agents.
 Flow:
 START -> website_agent and repository_agent (in parallel)
       -> evidence_gate: if no website or repository text was read, stop here (no AI calls)
-      -> architecture_analyst -> security_reviewer -> validator
+      -> architecture_analyst -> users_journeys_analyst -> security_reviewer -> validator
       -> if the validator found problems: the flow runs once more (limit: one retry)
       -> END
 """
-
 from langgraph.graph import END, START, StateGraph
 
 from backend.agents.architecture_agent import architecture_agent
 from backend.agents.common import trace_item
+from backend.agents.journeys_agent import journeys_agent
 from backend.agents.repository_agent import repository_agent
 from backend.agents.security_agent import security_agent
 from backend.agents.state import MAX_ANALYST_ATTEMPTS, AgentState
@@ -21,6 +20,7 @@ from backend.config import get_settings
 from backend.schemas.agent import AgentAnalysisRequest
 
 NO_EVIDENCE_MESSAGE = "No website or repository text was read, so no analysis was made."
+JOURNEYS_NODE = "users_journeys_analyst"
 
 
 def _failure_value(section: str, reason: str) -> object:
@@ -33,7 +33,6 @@ def _failure_value(section: str, reason: str) -> object:
 
 def _guard(step: str, section: str, agent):
     """If one agent raises, record the failure in the trace and let the other agents keep running."""
-
     def guarded(state: AgentState) -> dict:
         try:
             return agent(state)
@@ -43,18 +42,20 @@ def _guard(step: str, section: str, agent):
                 section: _failure_value(section, reason),
                 "trace": [trace_item(step, "failed", reason)],
             }
-
     return guarded
 
 
 def _counting(agent):
     """Counts how many times the Architecture Analyst has run."""
-
     def counted(state: AgentState) -> dict:
         update = agent(state)
         return {**update, "attempts": state.get("attempts", 0) + 1}
-
     return counted
+
+
+def _no_journeys(state: AgentState) -> dict:
+    """Used only when a caller passes its own nodes without the users and journeys step. Adds nothing."""
+    return {}
 
 
 def has_evidence(state: AgentState) -> bool:
@@ -68,7 +69,6 @@ def evidence_gate(state: AgentState) -> dict:
     """Runs after both reading branches. Stops the workflow when nothing was read."""
     if has_evidence(state):
         return {"trace": [trace_item("evidence_gate", "passed", "Text was read from at least one source.")]}
-
     reasons = []
     for section in ("website", "repository"):
         reason = (state.get(section) or {}).get("reason")
@@ -90,6 +90,7 @@ def default_nodes() -> dict:
         "website_agent": _guard("website_agent", "website", website_agent),
         "repository_agent": _guard("repository_agent", "repository", repository_agent),
         "architecture_analyst": _guard("architecture_analyst", "analysis", architecture_agent),
+        JOURNEYS_NODE: _guard(JOURNEYS_NODE, "journeys", journeys_agent),
         "security_reviewer": _guard("security_reviewer", "security", security_agent),
         "validator": _guard("validator", "validation", validator_agent),
     }
@@ -105,7 +106,7 @@ def route_after_validation(state: AgentState) -> str:
 def build_agent_graph(nodes: dict | None = None):
     registry = dict(nodes) if nodes is not None else default_nodes()
     registry["architecture_analyst"] = _counting(registry["architecture_analyst"])
-
+    registry.setdefault(JOURNEYS_NODE, _no_journeys)
     builder = StateGraph(AgentState)
     for name, agent in registry.items():
         builder.add_node(name, agent)
@@ -114,7 +115,8 @@ def build_agent_graph(nodes: dict | None = None):
     builder.add_edge(START, "repository_agent")
     builder.add_edge(["website_agent", "repository_agent"], "evidence_gate")
     builder.add_conditional_edges("evidence_gate", route_after_evidence)
-    builder.add_edge("architecture_analyst", "security_reviewer")
+    builder.add_edge("architecture_analyst", JOURNEYS_NODE)
+    builder.add_edge(JOURNEYS_NODE, "security_reviewer")
     builder.add_edge("security_reviewer", "validator")
     builder.add_conditional_edges("validator", route_after_validation)
     return builder.compile()
@@ -133,7 +135,6 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
         status = "complete"
     else:
         status = "complete_with_problems"
-
     settings = get_settings()
     return {
         "app_name": app_name,
@@ -143,6 +144,7 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
         "website": final_state.get("website"),
         "repository": final_state.get("repository"),
         "analysis": analysis,
+        "journeys": final_state.get("journeys"),
         "security": final_state.get("security"),
         "validation": validation,
     }

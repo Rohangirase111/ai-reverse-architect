@@ -1,8 +1,6 @@
 """Shared state for the LangGraph agent workflow.
-
 Every agent reads this state and returns only the keys it changes.
 """
-
 import operator
 from typing import Annotated, TypedDict
 
@@ -25,6 +23,7 @@ class AgentState(TypedDict, total=False):
     website: dict
     repository: dict
     analysis: dict | None
+    journeys: dict
     security: dict
     validation: dict
     # Each parallel branch appends its own trace lines. operator.add joins them.

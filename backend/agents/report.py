@@ -26,8 +26,6 @@ MODEL_DIAGRAM_NOTE = (
     "not in sources. Check them against the code before you rely on them."
 )
 NOT_BUILT_SECTIONS = [
-    "Users and journeys",
-    "Business rules",
     "Estimates (labelled heuristic)",
     "Comparison with other apps",
     "SQL generation",
@@ -41,7 +39,8 @@ AGENT_FLOW = """flowchart TD
     REPO --> GATE
     GATE -- no text read --> STOP([Stop: no AI calls])
     GATE -- text read --> ARCH[architecture_analyst]
-    ARCH --> SEC[security_reviewer]
+    ARCH --> JOUR[users_journeys_analyst]
+    JOUR --> SEC[security_reviewer]
     SEC --> VAL[validator]
     VAL -- problems and retry left --> ARCH
     VAL -- passed or no retry left --> FINISH([Finish])"""
@@ -339,7 +338,7 @@ def _file_notes() -> list[str]:
 def _request_flow() -> list[str]:
     return [
         "1. The browser sends the app details to the agent route. *(observed; source: backend/api/agent_routes.py)*",
-        "2. The backend runs the five agents in the order shown in section 6. *(observed; source: backend/agents/graph.py)*",
+        "2. The backend runs the agent steps in the order shown in section 6. *(observed; source: backend/agents/graph.py)*",
         "3. The finished result is returned and shown on the page. *(observed; source: frontend/src/AgentPage.tsx)*",
         "4. Report downloads send that result to the report routes, which only format it. No AI call is made. "
         "*(observed; source: backend/api/report_routes.py)*",
@@ -372,7 +371,7 @@ def _database(payload: dict, sources: dict[str, str]) -> list[str]:
 
 def _api() -> list[str]:
     return [
-        "- POST /api/v1/agent-analyses: runs the five agents and saves the result for the logged-in user. "
+        "- POST /api/v1/agent-analyses: runs the agents and saves the result for the logged-in user. "
         "*(observed; source: backend/api/agent_routes.py)*",
         "- GET /api/v1/agent-runs and GET /api/v1/agent-runs/{id}: lists or opens the user's saved runs. "
         "*(observed; source: backend/api/agent_routes.py)*",
@@ -412,6 +411,52 @@ def _security(payload: dict, sources: dict[str, str]) -> list[str]:
     edge_cases = _dicts(security.get("edge_cases"))
     lines += [_security_line(item, sources) for item in edge_cases] or ["- None were listed in this run."]
     return lines
+
+
+def _journey_block(payload: dict) -> tuple[list[dict], str | None]:
+    """Returns (items, problem message). The problem message is set when the step did not produce items."""
+    journeys = _dict(payload.get("journeys"))
+    if not journeys:
+        return [], "The users and journeys step did not run in this result."
+    if journeys.get("status") == "failed":
+        reason = _text(journeys.get("reason")) or "no reason given"
+        return [], f"The users and journeys step failed in this run. Reason: {reason}"
+    return _dicts(journeys.get("items")), None
+
+
+def _items_of_kind(items: list[dict], kind: str) -> list[str]:
+    return [
+        f"- {_text(item.get('text'))} *({_label(item.get('label'))}; source: {_text(item.get('source')) or 'unknown source'})*"
+        for item in items
+        if item.get("kind") == kind
+    ]
+
+
+def _users_journeys(payload: dict) -> list[str]:
+    items, problem = _journey_block(payload)
+    if problem:
+        return [problem]
+    users = _items_of_kind(items, "user")
+    journeys = _items_of_kind(items, "journey")
+    if not users and not journeys:
+        return ["No users or journeys were stated in the sources for this run."]
+    lines = [
+        "Found by the Users and Journeys step from the sources read. Check each item against its source.",
+        "",
+        "Users:",
+    ]
+    lines += users or ["- None stated in the sources."]
+    lines += ["", "Journeys:"]
+    lines += journeys or ["- None stated in the sources."]
+    return lines
+
+
+def _business_rules(payload: dict) -> list[str]:
+    items, problem = _journey_block(payload)
+    if problem:
+        return [problem]
+    rules = _items_of_kind(items, "business_rule")
+    return rules or ["No business rules were stated in the sources for this run."]
 
 
 def _guide(payload: dict) -> list[str]:
@@ -467,6 +512,8 @@ def _limits() -> list[str]:
         "Build and virtual environment folders are skipped. See backend/agents/repo_reader.py.",
         "- No code from the repository was run. No site was tested.",
         "- Security items are potential concerns to check, not confirmed problems. This is not a penetration test.",
+        "- Users, journeys and business rules come only from the sources read. A missing item means the sources "
+        "did not state it, not that it is absent from the application.",
         "- AI output can be wrong. The validator checks labels and sources, not whether the facts are true. "
         "The student must review this report.",
         "- Diagrams in sections 5 and 10 are the model's guess. Their arrows and names are inferred, not in sources.",
@@ -503,8 +550,8 @@ def build_markdown_report(payload: dict) -> str:
     sections = [
         ("1. Overview", _overview(payload, sources)),
         ("2. Feature list", _features(payload, sources)),
-        ("3. Users and journeys", [NOT_BUILT]),
-        ("4. Business rules", [NOT_BUILT]),
+        ("3. Users and journeys", _users_journeys(payload)),
+        ("4. Business rules", _business_rules(payload)),
         ("5. Architecture diagram", _architecture(payload, sources)),
         ("6. Agent flow", _agent_flow()),
         ("7. Folder and file guide", _files(payload)),

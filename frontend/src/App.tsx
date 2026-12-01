@@ -39,13 +39,15 @@ import {
   type EvidenceRecord,
 } from "./api";
 import "./App.css";
+import { AgentPage } from "./AgentPage";
 
 type Page =
   | "overview"
   | "new-analysis"
   | "history"
   | "architecture"
-  | "settings";
+  | "settings"
+  | "agents";
 
 
 type AnalysisResult = {
@@ -457,6 +459,7 @@ function App() {
     { id: "new-analysis" as Page, label: "New analysis", icon: Plus },
     { id: "history" as Page, label: "Analysis history", icon: Clock3 },
     { id: "architecture" as Page, label: "Results & architecture", icon: Network },
+    { id: "agents" as Page, label: "Multi-agent analysis", icon: Workflow },
     { id: "settings" as Page, label: "Settings", icon: Settings },
   ];
 
@@ -613,6 +616,7 @@ function App() {
             />
           )}
 
+          {page === "agents" && <AgentPage />}
           {page === "settings" && (
             <SettingsPage backendStatus={backendStatus} />
           )}

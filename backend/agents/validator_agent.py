@@ -15,13 +15,23 @@ FORBIDDEN_PHRASES = (
 )
 
 
+def _add_references(sources: set[str], items: list[dict]) -> None:
+    """Adds each item's readable reference (for example a file URL), so it can be cited."""
+    for item in items:
+        reference = str(item.get("source_reference", "")).strip()
+        if reference:
+            sources.add(reference)
+
+
 def website_sources(state: AgentState) -> set[str]:
     website = state.get("website") or {}
     sources: set[str] = set()
     if website.get("source_url"):
         sources.add(str(website["source_url"]))
-    for item in list_of_dicts(website.get("evidence")):
+    evidence = list_of_dicts(website.get("evidence"))
+    for item in evidence:
         sources.add(str(item.get("evidence_id", "")))
+    _add_references(sources, evidence)
     return sources
 
 
@@ -30,8 +40,10 @@ def repository_sources(state: AgentState) -> set[str]:
     sources = set(list_of_strings(repository.get("files")))
     if repository.get("source_url"):
         sources.add(str(repository["source_url"]))
-    for item in list_of_dicts(repository.get("evidence")):
+    evidence = list_of_dicts(repository.get("evidence"))
+    for item in evidence:
         sources.add(str(item.get("evidence_id", "")))
+    _add_references(sources, evidence)
     return sources
 
 
@@ -53,10 +65,12 @@ def _check_labelled(name: str, text: object, label: object, source: object, know
 def validator_agent(state: AgentState) -> dict:
     problems: list[str] = []
     checks = 0
+
     analysis = state.get("analysis")
     website = state.get("website") or {}
     repository = state.get("repository") or {}
     security = state.get("security") or {}
+
     website_known = website_sources(state)
     repo_known = repository_sources(state)
     everything_known = website_known | repo_known

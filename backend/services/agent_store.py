@@ -2,18 +2,18 @@
 
 Each saved run is stored as JSON text. Every query filters by user_id,
 so one user can never read another user's runs.
+The daily limit comes from AGENT_DAILY_RUN_LIMIT (default 5).
 """
-
-import sqlite3
 import time
 from pathlib import Path
 
-from backend.database import DEFAULT_DB_PATH, get_connection
+from backend.config import get_settings
+from backend.database import DEFAULT_DB_PATH, get_connection, init_db, uses_postgres
 
-DAILY_RUN_LIMIT = 5
+DAILY_RUN_LIMIT = get_settings().agent_daily_run_limit
 ONE_DAY_SECONDS = 24 * 60 * 60
 
-CREATE_RUNS_TABLE = """
+CREATE_RUNS_TABLE_SQLITE = """
 CREATE TABLE IF NOT EXISTS agent_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -24,11 +24,24 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 )
 """
 
+CREATE_RUNS_TABLE_POSTGRES = """
+CREATE TABLE IF NOT EXISTS agent_runs (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    app_name TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at BIGINT NOT NULL,
+    result_json TEXT NOT NULL
+)
+"""
 
-def _open(db_path: Path) -> sqlite3.Connection:
-    """Open a connection and make sure the agent_runs table exists."""
+
+def _open(db_path: Path):
+    """Open a connection and make sure the users and agent_runs tables exist."""
+    init_db(db_path)
     connection = get_connection(db_path)
-    connection.execute(CREATE_RUNS_TABLE)
+    table_sql = CREATE_RUNS_TABLE_POSTGRES if uses_postgres() else CREATE_RUNS_TABLE_SQLITE
+    connection.execute(table_sql)
     connection.commit()
     return connection
 
@@ -59,12 +72,13 @@ def save_run(
     current = int(time.time()) if now is None else now
     connection = _open(db_path)
     try:
-        cursor = connection.execute(
-            "INSERT INTO agent_runs (user_id, app_name, status, created_at, result_json) VALUES (?, ?, ?, ?, ?)",
+        row = connection.execute(
+            "INSERT INTO agent_runs (user_id, app_name, status, created_at, result_json) "
+            "VALUES (?, ?, ?, ?, ?) RETURNING id",
             (user_id, app_name, status, current, result_json),
-        )
+        ).fetchone()
         connection.commit()
-        return int(cursor.lastrowid)
+        return int(row[0])
     finally:
         connection.close()
 

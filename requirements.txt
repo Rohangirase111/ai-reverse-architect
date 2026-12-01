@@ -1,6 +1,5 @@
 # Direct dependencies of AI Reverse Architect, pinned to the versions in our venv.
 # Install with: python -m pip install -r requirements.txt
-
 # Web API framework (routes, validation, automatic API docs)
 fastapi==0.143.2
 # ASGI server that runs FastAPI
@@ -27,7 +26,8 @@ httpx==0.28.1
 requests==2.34.2
 # Test runner (python -m pytest tests -q)
 pytest==9.1.1
-
+# PostgreSQL driver for the Neon database on Render (imported only when DATABASE_URL is set)
+psycopg[binary]==3.3.9
 # Pinned dependencies of the packages above (kept so installs match the tested versions)
 starlette==1.8.0
 httpx2==2.16.2

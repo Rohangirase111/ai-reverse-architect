@@ -1,12 +1,14 @@
-"""Register users, check passwords, and create, look up, and revoke login sessions."""
+"""Register users, check passwords, and create, look up, and revoke login sessions.
+
+Works with SQLite locally and PostgreSQL on Render (see backend/database.py).
+"""
 import hashlib
 import secrets
-import sqlite3
 import time
 from contextlib import closing
 from pathlib import Path
 
-from backend.database import DEFAULT_DB_PATH, get_connection, init_db
+from backend.database import DEFAULT_DB_PATH, get_connection, init_db, is_unique_violation
 from backend.security import hash_password, verify_password
 
 SESSION_TTL_SECONDS = 24 * 60 * 60
@@ -37,14 +39,16 @@ def register_user(
     init_db(db_path)
     with closing(get_connection(db_path)) as db:
         try:
-            cursor = db.execute(
-                "INSERT INTO users (email, display_name, password_hash) VALUES (?, ?, ?)",
+            row = db.execute(
+                "INSERT INTO users (email, display_name, password_hash) VALUES (?, ?, ?) RETURNING id",
                 (clean_email, clean_name, password_hash),
-            )
+            ).fetchone()
             db.commit()
-        except sqlite3.IntegrityError as exc:
-            raise ValueError("An account with this email already exists.") from exc
-    return int(cursor.lastrowid)
+        except Exception as exc:
+            if is_unique_violation(exc):
+                raise ValueError("An account with this email already exists.") from exc
+            raise
+    return int(row[0])
 
 
 def authenticate_user(

@@ -3,7 +3,6 @@
 AI Reverse Architect is a college Generative AI project. It reads a PUBLIC website and/or a PUBLIC GitHub repository, then produces a design report that a student can use to understand how the system is built.
 
 Five AI agents run as a LangGraph workflow:
-
 1. Website Analysis Agent: reads public pages.
 2. Repository and Code Analysis Agent: reads a small selection of public files.
 3. Architecture Analyst: combines the evidence into a model.
@@ -11,6 +10,16 @@ Five AI agents run as a LangGraph workflow:
 5. Validator: plain Python checks, no AI.
 
 Every statement in the output shows a label (observed, inferred, or unknown) and a source.
+
+## Live site
+
+- Frontend (Vercel): https://ai-reverse-architect.vercel.app
+- Backend (Render): https://ai-reverse-architect.onrender.com (health check: /health)
+- Status of each part, and the result of the live analysis run, is recorded in docs/DEPLOYMENT_NOTES.md.
+- The free backend sleeps when idle. The first request can take 30 to 60 seconds.
+- On the live site, data may reset when the free server restarts. The demo account is created again at startup.
+- The demo password is public. Everyone who uses it shares its daily run limit. Create your own account.
+- Do not upload confidential material.
 
 ## What works
 
@@ -75,6 +84,10 @@ Password: demo-password-123
 
 Demo data is labelled as demo. It is never shown as AI output.
 
+## Deployment
+
+The live site runs the backend on Render and the frontend on Vercel. Render's start command creates the demo account before the server starts. Environment variable names (not values) and the hosting limits are listed in docs/DEPLOYMENT_NOTES.md.
+
 ## Tests
 
 From the project root:
@@ -86,6 +99,7 @@ The tests use temporary databases, so they do not change storage/app.db.
 ## Data and resets
 
 - Local data is stored in storage/app.db (SQLite). It may reset. Do not rely on it for anything you need to keep.
+- On the live site, data may reset when the free server restarts.
 - Screenshots you upload are stored in storage/uploads/.
 - Saved runs are stored in the same database.
 - Do not upload confidential material. See PRIVACY.md.
@@ -96,4 +110,4 @@ The tests use temporary databases, so they do not change storage/app.db.
 - The Gemini free tier has a daily quota. Each agent run makes several Gemini calls.
 - Only public pages and public GitHub files are read.
 - Output is AI-generated and checked by rules. Read it critically and check the sources.
-- Live deployment is not set up yet. This README will be updated when it is.
+- See docs/KNOWN_LIMITS.md for the full list.

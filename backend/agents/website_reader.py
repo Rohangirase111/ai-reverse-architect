@@ -6,6 +6,9 @@ only build their text in a browser will show little text. The app reports that l
 """
 import http.client
 import urllib.error
+import truststore
+truststore.inject_into_ssl()
+
 import urllib.request
 from dataclasses import dataclass, field
 from html.parser import HTMLParser

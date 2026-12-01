@@ -2,6 +2,7 @@
 
 Flow:
 START -> website_agent and repository_agent (in parallel)
+      -> evidence_gate: if no website or repository text was read, stop here (no AI calls)
       -> architecture_analyst -> security_reviewer -> validator
       -> if the validator found problems: the flow runs once more (limit: one retry)
       -> END
@@ -18,6 +19,8 @@ from backend.agents.validator_agent import validator_agent
 from backend.agents.website_agent import website_agent
 from backend.config import get_settings
 from backend.schemas.agent import AgentAnalysisRequest
+
+NO_EVIDENCE_MESSAGE = "No website or repository text was read, so no analysis was made."
 
 
 def _failure_value(section: str, reason: str) -> object:
@@ -54,6 +57,34 @@ def _counting(agent):
     return counted
 
 
+def has_evidence(state: AgentState) -> bool:
+    """True when at least one website or repository text item was read."""
+    website = state.get("website") or {}
+    repository = state.get("repository") or {}
+    return bool(website.get("evidence")) or bool(repository.get("evidence"))
+
+
+def evidence_gate(state: AgentState) -> dict:
+    """Runs after both reading branches. Stops the workflow when nothing was read."""
+    if has_evidence(state):
+        return {"trace": [trace_item("evidence_gate", "passed", "Text was read from at least one source.")]}
+
+    reasons = []
+    for section in ("website", "repository"):
+        reason = (state.get(section) or {}).get("reason")
+        if reason:
+            reasons.append(str(reason))
+    detail = NO_EVIDENCE_MESSAGE + (" " + " ".join(reasons) if reasons else "")
+    return {
+        "validation": {"passed": False, "checks_run": 0, "problems": [detail]},
+        "trace": [trace_item("evidence_gate", "stopped", detail)],
+    }
+
+
+def route_after_evidence(state: AgentState) -> str:
+    return "architecture_analyst" if has_evidence(state) else END
+
+
 def default_nodes() -> dict:
     return {
         "website_agent": _guard("website_agent", "website", website_agent),
@@ -78,9 +109,11 @@ def build_agent_graph(nodes: dict | None = None):
     builder = StateGraph(AgentState)
     for name, agent in registry.items():
         builder.add_node(name, agent)
+    builder.add_node("evidence_gate", evidence_gate)
     builder.add_edge(START, "website_agent")
     builder.add_edge(START, "repository_agent")
-    builder.add_edge(["website_agent", "repository_agent"], "architecture_analyst")
+    builder.add_edge(["website_agent", "repository_agent"], "evidence_gate")
+    builder.add_conditional_edges("evidence_gate", route_after_evidence)
     builder.add_edge("architecture_analyst", "security_reviewer")
     builder.add_edge("security_reviewer", "validator")
     builder.add_conditional_edges("validator", route_after_validation)
@@ -95,7 +128,7 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
         "error": "The validator did not run.",
     }
     if analysis is None:
-        status = "failed"
+        status = "failed" if has_evidence(final_state) else "insufficient_evidence"
     elif validation.get("passed"):
         status = "complete"
     else:

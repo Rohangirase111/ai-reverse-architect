@@ -19,3 +19,4 @@ google-genai==2.33.0
 pillow==12.3.0
 # Test runner (python -m pytest tests -q)
 pytest==9.1.1
+truststore==0.10.5  # lets Python use the Windows certificate store for HTTPS

@@ -62,6 +62,10 @@ def validator_agent(state: AgentState) -> dict:
     everything_known = website_known | repo_known
 
     checks += 1
+    if not everything_known:
+        problems.append("No website or repository text was read, so nothing could be checked.")
+
+    checks += 1
     if not analysis:
         problems.append("Architecture analysis is missing.")
     elif not str(analysis.get("summary", "")).strip():

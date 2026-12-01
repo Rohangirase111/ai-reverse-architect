@@ -6,6 +6,7 @@ from backend.api.routes import router
 
 from backend.api.auth_routes import auth_router
 from backend.api.agent_routes import agent_router
+from backend.api.report_routes import report_router
 app = FastAPI(
     title="AI Reverse Architect",
     description="Analyze application evidence and generate technical documentation.",
@@ -30,6 +31,7 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(auth_router)
 app.include_router(agent_router)
+app.include_router(report_router)
 @app.get("/", tags=["System"])
 def home():
     return {

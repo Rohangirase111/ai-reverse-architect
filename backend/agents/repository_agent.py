@@ -1,8 +1,16 @@
 """Agent 2: Repository and Code Analysis Agent. Reads public files as plain text. Never runs code."""
 
-from backend.agents.common import ask_model_json, list_of_dicts, list_of_strings, trace_item
+from backend.agents.common import (
+    AgentStepError,
+    ask_model_json,
+    list_of_dicts,
+    list_of_strings,
+    trace_item,
+)
 from backend.agents.repo_reader import RepoFile, read_public_repo, repo_files_to_evidence
 from backend.agents.state import AgentState
+
+MAX_REPO_ATTEMPTS = 2
 
 PROMPT = """You are helping a beginner understand a public GitHub project.
 
@@ -22,6 +30,7 @@ Return ONLY a JSON object with this shape:
  "beginner_checklist": ["short step"]}
 
 REPOSITORY URL: __URL__
+
 FILES:
 __FILES__
 """
@@ -30,6 +39,22 @@ __FILES__
 def _files_text(files: list[RepoFile]) -> str:
     blocks = [f"FILE: {item.path}\n<<<\n{item.text}\n>>>" for item in files]
     return "\n\n".join(blocks)
+
+
+def _ask_with_retry(prompt: str) -> tuple[dict, int]:
+    """Ask the model up to MAX_REPO_ATTEMPTS times if the reply is not valid JSON.
+
+    Returns the parsed data and the attempt number that worked.
+    If every attempt fails, the last error is raised so the graph records a failed step.
+    """
+    last_error: AgentStepError | None = None
+    for attempt in range(1, MAX_REPO_ATTEMPTS + 1):
+        try:
+            return ask_model_json(prompt), attempt
+        except AgentStepError as exc:
+            last_error = exc
+    assert last_error is not None
+    raise last_error
 
 
 def repository_agent(state: AgentState) -> dict:
@@ -61,7 +86,8 @@ def repository_agent(state: AgentState) -> dict:
         }
 
     prompt = PROMPT.replace("__URL__", url).replace("__FILES__", _files_text(files))
-    data = ask_model_json(prompt)
+    data, attempt = _ask_with_retry(prompt)
+
     return {
         "repository": {
             "status": "done",
@@ -75,5 +101,11 @@ def repository_agent(state: AgentState) -> dict:
             "glossary": list_of_dicts(data.get("glossary")),
             "beginner_checklist": list_of_strings(data.get("beginner_checklist")),
         },
-        "trace": [trace_item("repository_agent", "done", f"Read {len(files)} file(s) from the repository.")],
+        "trace": [
+            trace_item(
+                "repository_agent",
+                "done",
+                f"Read {len(files)} file(s) from the repository. Attempt {attempt} of {MAX_REPO_ATTEMPTS}.",
+            )
+        ],
     }

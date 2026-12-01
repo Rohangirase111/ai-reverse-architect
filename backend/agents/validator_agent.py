@@ -62,6 +62,30 @@ def _check_labelled(name: str, text: object, label: object, source: object, know
     return problems
 
 
+def _requested_source_problems(state: AgentState) -> list[str]:
+    """Reports a requested source that did not produce a result. Never passes it silently."""
+    problems: list[str] = []
+    repository = state.get("repository") or {}
+    website = state.get("website") or {}
+
+    if state.get("repo_url") and repository.get("status") != "done":
+        reason = str(repository.get("reason", "")).strip()
+        status = repository.get("status", "missing")
+        message = f"The repository was requested but its analysis did not finish (status: {status})."
+        if reason:
+            message += f" Reason: {reason}"
+        problems.append(message)
+
+    if website.get("status") == "failed":
+        reason = str(website.get("reason", "")).strip()
+        message = "The website was requested but its analysis failed."
+        if reason:
+            message += f" Reason: {reason}"
+        problems.append(message)
+
+    return problems
+
+
 def validator_agent(state: AgentState) -> dict:
     problems: list[str] = []
     checks = 0
@@ -78,6 +102,9 @@ def validator_agent(state: AgentState) -> dict:
     checks += 1
     if not everything_known:
         problems.append("No website or repository text was read, so nothing could be checked.")
+
+    checks += 1
+    problems += _requested_source_problems(state)
 
     checks += 1
     if not analysis:

@@ -1,7 +1,9 @@
 """Agent 3: Architecture Analyst. Reuses the existing analysis pipeline with website and repository evidence added.
 
-If Gemini's reply is rejected because required fields are missing, this agent asks once more
-and names the missing fields. The strict schema is not weakened."""
+The required fields are stated on every request. If Gemini's reply is still rejected because
+required fields are missing, this agent asks once more and names the missing fields.
+The strict schema is not weakened.
+"""
 
 from pydantic import ValidationError
 
@@ -16,12 +18,15 @@ MAX_BASE_DESCRIPTION_CHARS = 3000
 MAX_REQUEST_DESCRIPTION_CHARS = 5000
 MAX_SCHEMA_RETRIES = 1
 MAX_NOTES = 10
+
 FALLBACK_DESCRIPTION = "No description was given by the user. Use only the evidence below."
+
 REQUIRED_FIELDS_REMINDER = (
-    "Every item must include its required fields with real values:\n"
+    "Every item must include every required field, with a real value and never an empty string:\n"
     "- components: component_id and name\n"
     "- relationships: source_id, target_id and relationship_type\n"
-    "- data_entities: entity_id and name"
+    "- data_entities: entity_id and name\n"
+    "- workflows: every step must include action (one short sentence saying what happens in that step)"
 )
 
 
@@ -51,18 +56,22 @@ def _schema_problems(exc: Exception) -> list[str] | None:
 
 
 def _description_with(base: str, validator_problems: list[str], schema_problems: list[str]) -> str:
+    """Builds the description sent to Gemini. The required fields are always included.
+
+    Order matters: the missing-field notes come before the reviewer notes, so they are
+    not cut off when the text is shortened to the length limit.
+    """
     text = base[:MAX_BASE_DESCRIPTION_CHARS]
-    if validator_problems:
-        text += (
-            "\n\nReviewer notes from the previous attempt. Fix these in your answer:\n"
-            + _bullets(validator_problems)
-        )
+    text += "\n\n" + REQUIRED_FIELDS_REMINDER
     if schema_problems:
         text += (
             "\n\nYour previous reply was missing required fields. Fix these:\n"
             + _bullets(schema_problems)
-            + "\n"
-            + REQUIRED_FIELDS_REMINDER
+        )
+    if validator_problems:
+        text += (
+            "\n\nReviewer notes from the previous attempt. Fix these in your answer:\n"
+            + _bullets(validator_problems)
         )
     return text[:MAX_REQUEST_DESCRIPTION_CHARS]
 
@@ -115,6 +124,7 @@ def architecture_agent(state: AgentState) -> dict:
         detail += " First reply was missing required fields, so it was asked once more. Missing: " + "; ".join(
             first_missing[:5]
         )
+
     return {
         "analysis": response.model_dump(),
         "trace": [trace_item("architecture_analyst", status, detail)],

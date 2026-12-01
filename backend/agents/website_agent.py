@@ -1,5 +1,4 @@
 """Agent 1: Website Analysis Agent. Reads one public page and labels what the page text supports."""
-
 from backend.agents.common import ask_model_json, list_of_dicts, trace_item
 from backend.agents.state import AgentState
 from backend.agents.website_reader import page_to_evidence, read_public_page
@@ -51,6 +50,13 @@ def website_agent(state: AgentState) -> dict:
     data = ask_model_json(prompt)
     items = list_of_dicts(data.get("items"))
     overview = str(data.get("overview", "")).strip()
+
+    # Every item comes from this one page, so each one cites the readable URL.
+    # The model's internal ID (for example ev_website_1) is never shown to the user.
+    readable_source = evidence.get("source_reference") or url
+    for item in items:
+        item["source"] = readable_source
+
     return {
         "website": {
             "status": "done",

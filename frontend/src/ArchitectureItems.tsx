@@ -15,17 +15,28 @@ function LabelTag({ claim }: { claim: ClaimLabel | undefined }) {
   return <span className="agent-label">{labelText(claim)}</span>;
 }
 
+// Names the sources for one item. If the model did not link the item to a
+// source, the item lists every source that was read, so no item is left blank.
 function sourceNames(ids: string[] | undefined, model: ApplicationModelResult): string {
-  const list = ids ?? [];
-  if (list.length === 0) {
-    return "none listed";
-  }
   const evidence = model.evidence ?? [];
-  const names = list.map((id) => {
+  const linked = (ids ?? []).map((id) => {
     const match = evidence.find((item) => item.evidence_id === id);
     return match?.source_reference || id;
   });
-  return names.join("; ");
+  const uniqueLinked = Array.from(new Set(linked));
+  if (uniqueLinked.length > 0) {
+    return uniqueLinked.join("; ");
+  }
+  const allSources = Array.from(new Set(evidence.map((item) => item.source_reference || item.evidence_id)));
+  if (allSources.length === 0) {
+    return "none listed";
+  }
+  return `not linked to one source. All sources read: ${allSources.join("; ")}`;
+}
+
+// Shows the description only when it adds something beyond the name.
+function describe(name: string, description: string | undefined): string {
+  return description && description !== name ? `: ${description}` : "";
 }
 
 export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
@@ -55,7 +66,6 @@ export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
         observed = read from a file or page. inferred = the agent's conclusion. unknown = not enough evidence.
         recommended = a suggestion, not from the source.
       </p>
-
       <h4>Features</h4>
       {features.length === 0 ? (
         <p className="agent-empty">No features were listed.</p>
@@ -64,13 +74,12 @@ export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
           {features.map((feature, index) => (
             <li key={`${feature.feature_id}-${index}`}>
               <LabelTag claim={feature.claim_type} /> <strong>{feature.name}</strong>
-              {feature.description ? `: ${feature.description}` : ""}
+              {describe(feature.name, feature.description)}
               <div className="agent-source">Source: {sourceNames(feature.evidence_ids, model)}</div>
             </li>
           ))}
         </ul>
       )}
-
       <h4>Components</h4>
       {components.length === 0 ? (
         <p className="agent-empty">No components were listed.</p>
@@ -79,7 +88,7 @@ export function ArchitectureItems({ analysis }: { analysis: AnalysisResult }) {
           {components.map((component, index) => (
             <li key={`${component.component_id}-${index}`}>
               <LabelTag claim={component.claim_type} /> <strong>{component.name}</strong>
-              {component.description ? `: ${component.description}` : ""}
+              {describe(component.name, component.description)}
               <div className="agent-source">Source: {sourceNames(component.evidence_ids, model)}</div>
             </li>
           ))}

@@ -1,5 +1,4 @@
 """Request and response shapes for the multi-agent analysis."""
-
 from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
@@ -35,5 +34,10 @@ class AgentAnalysisResponse(BaseModel):
     website: dict[str, Any] | None = None
     repository: dict[str, Any] | None = None
     analysis: dict[str, Any] | None = None
+    # Users, journeys and business rules. Without this field the value was dropped before saving.
+    journeys: dict[str, Any] | None = None
     security: dict[str, Any] | None = None
     validation: dict[str, Any] | None = None
+    # Added after the graph: screenshot readings and drawn diagrams. None when not requested.
+    screenshots: dict[str, Any] | None = None
+    diagrams: dict[str, Any] | None = None

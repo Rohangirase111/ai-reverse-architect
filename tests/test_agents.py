@@ -266,4 +266,4 @@ def test_route_returns_payload_from_agent_run(monkeypatch):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "complete"
-    assert body["trace"] == []
+    assert [step["step"] for step in body["trace"]] == ["diagram_drafter"]

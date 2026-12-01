@@ -1,14 +1,15 @@
-# Direct dependencies of AI Reverse Architect (pinned to versions in our venv)
+# Direct dependencies of AI Reverse Architect, pinned to the versions in our venv.
 # Install with: python -m pip install -r requirements.txt
 
 # Web API framework (routes, validation, automatic API docs)
 fastapi==0.143.2
-# ASGI server that runs FastAPI (python -m uvicorn backend.main:app --reload)
+# ASGI server that runs FastAPI
 uvicorn==0.54.0
 # Lets FastAPI read file and form uploads (POST /api/v1/evidence)
 python-multipart==0.0.32
 # Data models and validation for requests and responses
 pydantic==2.14.1
+pydantic_core==2.50.1
 # Loads backend/config.py Settings from the .env file
 pydantic-settings==2.16.0
 # Reads the .env file (imported as dotenv)
@@ -17,6 +18,22 @@ python-dotenv==1.2.4
 google-genai==2.33.0
 # Verifies uploaded images are real PNG/JPEG/WebP files (imported as PIL)
 pillow==12.3.0
+# Agent workflow graph (backend/agents/graph.py)
+langgraph==1.2.24
+# Lets Python use the Windows certificate store for HTTPS
+truststore==0.10.5
+# HTTP client used by the readers and tests
+httpx==0.28.1
+requests==2.34.2
 # Test runner (python -m pytest tests -q)
 pytest==9.1.1
-truststore==0.10.5  # lets Python use the Windows certificate store for HTTPS
+
+# Pinned dependencies of the packages above (kept so installs match the tested versions)
+starlette==1.8.0
+httpx2==2.16.2
+langchain-core==1.8.5
+langchain-protocol==0.0.22
+langgraph-checkpoint==4.3.2
+langgraph-prebuilt==1.1.3
+langgraph-sdk==0.4.14
+requests-toolbelt==1.0.0

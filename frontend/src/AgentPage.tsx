@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { runAgentAnalysis, type AgentAnalysisResult } from "./agentApi";
 import { ReportDownloads } from "./ReportDownloads";
+import { SavedRuns } from "./SavedRuns";
 import "./AgentPage.css";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -273,6 +274,12 @@ export function AgentPage() {
   const [isRunning, setIsRunning] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<AgentAnalysisResult | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  function handleOpen(data: AgentAnalysisResult) {
+    setErrorMessage("");
+    setResult(data);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -301,6 +308,7 @@ export function AgentPage() {
       setErrorMessage(error instanceof Error ? error.message : "The analysis could not be completed.");
     } finally {
       setIsRunning(false);
+      setRefreshKey((value) => value + 1);
     }
   }
 
@@ -317,6 +325,8 @@ export function AgentPage() {
           or confidential material.
         </p>
       </header>
+
+      <SavedRuns refreshKey={refreshKey} onOpen={handleOpen} />
 
       <form className="agent-form" onSubmit={handleSubmit}>
         <label>

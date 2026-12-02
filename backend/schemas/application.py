@@ -177,6 +177,25 @@ class Workflow(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
     confidence: Optional[float] = Field(default=None, ge=0, le=1)
 
+    # The model sometimes leaves out step numbers and step IDs.
+    # Fill them from the position in the list so the strict check passes.
+    @field_validator("steps", mode="before")
+    @classmethod
+    def fill_missing_step_fields(cls, value, info):
+        if not isinstance(value, list):
+            return value
+        filled = []
+        for index, step in enumerate(value, start=1):
+            if isinstance(step, dict):
+                step = dict(step)
+                if step.get("order") in (None, ""):
+                    step["order"] = index
+                if not step.get("step_id"):
+                    workflow_id = info.data.get("workflow_id", "workflow")
+                    step["step_id"] = f"{workflow_id}_step_{index}"
+            filled.append(step)
+        return filled
+
     @field_validator("workflow_id", "name")
     @classmethod
     def validate_required_text(cls, value: str) -> str:

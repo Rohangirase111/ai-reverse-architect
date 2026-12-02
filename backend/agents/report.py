@@ -325,7 +325,7 @@ def _architecture(payload: dict, sources: dict[str, str]) -> list[str]:
 
 def _agent_flow() -> list[str]:
     return [
-        "The workflow in the code. *(observed; source: backend/agents/graph.py)*",
+        "This is the analysis pipeline of AI Reverse Architect, the tool that wrote this report. It is the same for every run and is not the analysed project's own flow. *(observed; source: backend/agents/graph.py)*",
         "",
         "```mermaid",
         AGENT_FLOW,
@@ -547,7 +547,7 @@ def _limits() -> list[str]:
         "- Only public text was read. Private repositories and logged-in pages were not read.",
         "- Website pages are read only when robots.txt allows it. Anti-bot protection is not bypassed. "
         "Pages that build their text in a browser may show very little text.",
-        "- GitHub: up to 8 files, each up to 100,000 bytes, and about 40,000 characters in total. "
+        "- GitHub: up to 12 files, each up to 100,000 bytes and 15,000 characters read, and about 80,000 characters in total. "
         "Build and virtual environment folders are skipped. See backend/agents/repo_reader.py.",
         "- No code from the repository was run. No site was tested.",
         "- Security items are potential concerns to check, not confirmed problems. This is not a penetration test.",

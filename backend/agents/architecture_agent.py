@@ -92,6 +92,18 @@ def _description_with(
     return text[:MAX_REQUEST_DESCRIPTION_CHARS]
 
 
+def _with_filled_labels(analysis: dict) -> dict:
+    """Gives "inferred" to each feature or component that has no label.
+    The model drew these from the sources, so "inferred" is the honest label. This runs before the validator."""
+    model = analysis.get("application_model")
+    if isinstance(model, dict):
+        for key in ("features", "components"):
+            for item in model.get(key) or []:
+                if isinstance(item, dict) and not item.get("claim_type"):
+                    item["claim_type"] = "inferred"
+    return analysis
+
+
 def architecture_agent(state: AgentState) -> dict:
     website = state.get("website") or {}
     repository = state.get("repository") or {}
@@ -150,6 +162,6 @@ def architecture_agent(state: AgentState) -> dict:
         detail += " " + retry_note
 
     return {
-        "analysis": response.model_dump(),
+        "analysis": _with_filled_labels(response.model_dump()),
         "trace": [trace_item("architecture_analyst", status, detail)],
     }

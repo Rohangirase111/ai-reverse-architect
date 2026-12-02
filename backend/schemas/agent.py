@@ -1,7 +1,9 @@
 """Request and response shapes for the multi-agent analysis."""
 from typing import Any
 
+
 from pydantic import BaseModel, Field, model_validator
+
 
 
 class AgentAnalysisRequest(BaseModel):
@@ -9,6 +11,7 @@ class AgentAnalysisRequest(BaseModel):
     description: str = Field(default="", max_length=5000)
     website_url: str | None = Field(default=None, max_length=2000)
     repo_url: str | None = Field(default=None, max_length=2000)
+
 
     @model_validator(mode="after")
     def require_one_source(self) -> "AgentAnalysisRequest":
@@ -19,10 +22,12 @@ class AgentAnalysisRequest(BaseModel):
         return self
 
 
+
 class AgentTraceItem(BaseModel):
     step: str
     status: str
     detail: str
+
 
 
 class AgentAnalysisResponse(BaseModel):
@@ -41,3 +46,5 @@ class AgentAnalysisResponse(BaseModel):
     # Added after the graph: screenshot readings and drawn diagrams. None when not requested.
     screenshots: dict[str, Any] | None = None
     diagrams: dict[str, Any] | None = None
+    # Dependency lines copied from requirements.txt or pyproject.toml. Without this field they were dropped.
+    dependencies: list[dict[str, str]] = Field(default_factory=list)

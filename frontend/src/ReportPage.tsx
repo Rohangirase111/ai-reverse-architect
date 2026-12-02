@@ -281,9 +281,11 @@ function renderDatabase(result: AgentAnalysisResult): ReactNode {
   return (
     <>
       {diagramBlock(result, "data_model", "No data model diagram was drawn for this report.")}
-      <p className="ra-muted">
-        This diagram is the model's guess from the sources. The checked diagram for this project is in the example report.
-      </p>
+      {(result.diagrams?.items ?? []).some((item) => item.kind === "data_model") && (
+        <p className="ra-muted">
+          This diagram is the model's guess from the sources. Check it against the code before you rely on it.
+        </p>
+      )}
     </>
   );
 }
@@ -296,8 +298,39 @@ function renderApi(): ReactNode {
   );
 }
 
+type DependencyItem = {
+  text: string;
+  label: string;
+  source: string;
+};
+
+
+type WithDependencies = AgentAnalysisResult & {
+  dependencies?: DependencyItem[];
+};
+
+
+// Lists the dependencies copied from requirements.txt or pyproject.toml. No AI is used for this list.
 function renderTech(result: AgentAnalysisResult): ReactNode {
-  return diagramBlock(result, "tech_stack", "No technology diagram was drawn for this report.");
+  const dependencies = (result as WithDependencies).dependencies ?? [];
+  const hasDiagram = (result.diagrams?.items ?? []).some((item) => item.kind === "tech_stack");
+  return (
+    <>
+      <h3>Dependencies from the dependency files</h3>
+      {dependencies.length === 0 ? (
+        <EmptyNote>No requirements.txt or pyproject.toml text was read for this report.</EmptyNote>
+      ) : (
+        <LabelledLines
+          lines={dependencies.map((item) => ({
+            text: item.text,
+            label: item.label,
+            source: item.source,
+          }))}
+        />
+      )}
+      {hasDiagram && diagramBlock(result, "tech_stack", "No technology diagram was drawn for this report.")}
+    </>
+  );
 }
 
 function renderSecurity(result: AgentAnalysisResult): ReactNode {

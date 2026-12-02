@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 
 from backend.agents.architecture_agent import architecture_agent
 from backend.agents.common import trace_item
+from backend.agents.dependencies import read_dependencies
 from backend.agents.journeys_agent import journeys_agent
 from backend.agents.repository_agent import repository_agent
 from backend.agents.security_agent import security_agent
@@ -147,6 +148,7 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
         "journeys": final_state.get("journeys"),
         "security": final_state.get("security"),
         "validation": validation,
+        "dependencies": read_dependencies(final_state.get("repository") or {}),
     }
 
 

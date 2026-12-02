@@ -1,13 +1,11 @@
 """API routes for the multi-agent analysis.
-
 Only logged-in users can run it. Each user has a daily limit, and each user sees only their own saved runs.
-
 Two ways to start a run:
 - POST /api/v1/agent-analyses: JSON with text and URLs.
 - POST /api/v1/agent-analyses/form: form fields plus up to 10 screenshots.
-
-The LangGraph workflow runs first. Then two more steps run and are recorded in the trace:
-screenshot reading (Gemini vision) and diagram drafting (Gemini). If either fails, the run still
+The LangGraph workflow runs first. Then these steps run and are recorded in the trace:
+screenshot reading (Gemini vision), diagram drafting (Gemini), and building the data-based sections
+(sequence, state, table and endpoint data from the run itself). If one step fails, the run still
 completes, and the failure is shown in the trace and the report.
 """
 import json
@@ -16,8 +14,10 @@ from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Respo
 from pydantic import ValidationError
 
 from backend.agents.diagram_agent import build_diagrams
+from backend.agents.generated_diagrams import merge_generated_diagrams
 from backend.agents.graph import run_agent_analysis
 from backend.agents.screenshot_agent import MAX_IMAGE_BYTES, MAX_IMAGES, describe_screenshots
+from backend.agents.trace_diagrams import build_generated_sections
 from backend.api import auth_routes
 from backend.schemas.agent import AgentAnalysisRequest, AgentAnalysisResponse
 from backend.services import agent_store
@@ -101,9 +101,29 @@ def _run_diagram_step(payload: dict) -> None:
     payload["trace"].append(_step("diagram_drafter", status, detail))
 
 
-def _run_and_save(request: AgentAnalysisRequest, user_id: int, images: list[tuple[str, bytes]]) -> AgentAnalysisResponse:
-    """Checks the daily limit, runs the workflow and the two extra steps, then saves the result for this user.
+def _add_generated_sections(payload: dict) -> None:
+    """Builds the sequence, state, table and endpoint data from the final trace and the files that were read.
+    Runs after the other steps, so the sequence and state diagrams include every step.
+    The data-built diagrams replace any model diagram of the same kind. A failure is recorded and the run still completes.
+    """
+    try:
+        payload["generated"] = build_generated_sections(
+            {
+                "status": payload.get("status"),
+                "trace": payload.get("trace", []),
+                "repository": payload.get("repository"),
+                "website": payload.get("website"),
+                "dependencies": payload.get("dependencies") or [],
+            }
+        )
+        merge_generated_diagrams(payload)
+    except Exception as exc:
+        reason = str(exc) or type(exc).__name__
+        payload["trace"].append(_step("report_sections", "failed", f"Sections built from the run data were not made: {reason}"))
 
+
+def _run_and_save(request: AgentAnalysisRequest, user_id: int, images: list[tuple[str, bytes]]) -> AgentAnalysisResponse:
+    """Checks the daily limit, runs the workflow and the extra steps, then saves the result for this user.
     The daily limit is checked first, so a refused run makes no Gemini call.
     A run that fails is saved as 'failed' so it still counts against the limit.
     """
@@ -117,6 +137,7 @@ def _run_and_save(request: AgentAnalysisRequest, user_id: int, images: list[tupl
         payload = run_agent_analysis(request)
         _run_screenshot_step(payload, images)
         _run_diagram_step(payload)
+        _add_generated_sections(payload)
         response = AgentAnalysisResponse(**payload)
     except Exception:
         agent_store.save_run(user_id, request.app_name, "failed", "{}", auth_routes.DB_PATH)
@@ -150,7 +171,6 @@ def create_agent_analysis_form(
     user_id: int = Depends(require_login),
 ) -> AgentAnalysisResponse:
     """Runs the analysis from the New report form: text, URLs and up to 10 screenshots.
-
     Screenshots are read in memory and sent to Gemini. They are not saved to disk by this route.
     """
     if len(screenshots) > MAX_IMAGES:
@@ -164,7 +184,6 @@ def create_agent_analysis_form(
         )
     except ValidationError as exc:
         raise HTTPException(status_code=422, detail=exc.errors()[0]["msg"]) from exc
-
     images: list[tuple[str, bytes]] = []
     for upload in screenshots:
         if not upload.filename:

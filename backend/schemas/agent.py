@@ -1,9 +1,8 @@
 """Request and response shapes for the multi-agent analysis."""
+
 from typing import Any
 
-
 from pydantic import BaseModel, Field, model_validator
-
 
 
 class AgentAnalysisRequest(BaseModel):
@@ -11,7 +10,6 @@ class AgentAnalysisRequest(BaseModel):
     description: str = Field(default="", max_length=5000)
     website_url: str | None = Field(default=None, max_length=2000)
     repo_url: str | None = Field(default=None, max_length=2000)
-
 
     @model_validator(mode="after")
     def require_one_source(self) -> "AgentAnalysisRequest":
@@ -22,12 +20,10 @@ class AgentAnalysisRequest(BaseModel):
         return self
 
 
-
 class AgentTraceItem(BaseModel):
     step: str
     status: str
     detail: str
-
 
 
 class AgentAnalysisResponse(BaseModel):
@@ -35,6 +31,7 @@ class AgentAnalysisResponse(BaseModel):
     status: str
     provider: dict[str, str]
     trace: list[AgentTraceItem]
+
     # Each section keeps the JSON that its agent produced.
     website: dict[str, Any] | None = None
     repository: dict[str, Any] | None = None
@@ -48,3 +45,6 @@ class AgentAnalysisResponse(BaseModel):
     diagrams: dict[str, Any] | None = None
     # Dependency lines copied from requirements.txt or pyproject.toml. Without this field they were dropped.
     dependencies: list[dict[str, str]] = Field(default_factory=list)
+    # Sections built from the run trace and the files that were read (sequence, state, tables, endpoints, build guide).
+    # Without this field the route built them and then dropped them.
+    generated: dict[str, Any] | None = None

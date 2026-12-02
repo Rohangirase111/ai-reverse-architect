@@ -89,21 +89,32 @@ def agent_flow_item():
 
 
 def use_case_item(journeys):
-    """Users and journeys as two groups. No lines are drawn, because the sources do not link them."""
+    """Users as actor boxes outside a system boundary; journeys as use-case ovals inside it. No arrows are drawn."""
     items = [item for item in ((journeys or {}).get("items") or []) if isinstance(item, dict)]
     actors = [item for item in items if item.get("kind") == "user"]
     cases = [item for item in items if item.get("kind") == "journey"]
     if not actors and not cases:
         return None
+
+    def name(item, limit):
+        head = str(item.get("text") or "").split(":", 1)[0].strip()
+        return _text(head, limit)
+
     lines = ["flowchart LR"]
     if actors:
         lines.append('  subgraph ACTORS["Users"]')
-        lines += [f'    U{n}["{_text(item.get("text"))}"]' for n, item in enumerate(actors, start=1)]
+        lines.append("    direction TB")
+        lines += [f'    U{n}["{name(item, 40)}"]' for n, item in enumerate(actors, start=1)]
+        lines += [f"    U{n} ~~~ U{n + 1}" for n in range(1, len(actors))]
         lines.append("  end")
     if cases:
-        lines.append('  subgraph CASES["Journeys"]')
-        lines += [f'    J{n}(["{_text(item.get("text"))}"])' for n, item in enumerate(cases, start=1)]
+        lines.append('  subgraph SYSTEM["AI Reverse Architect"]')
+        lines.append("    direction TB")
+        lines += [f'    J{n}(["{name(item, 40)}"])' for n, item in enumerate(cases, start=1)]
+        lines += [f"    J{n} ~~~ J{n + 1}" for n in range(1, len(cases))]
         lines.append("  end")
+    if actors and cases:
+        lines.append("  ACTORS ~~~ SYSTEM")
     return {
         "kind": "use_case",
         "title": "Use case view: users and journeys",

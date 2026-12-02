@@ -44,7 +44,7 @@ ROOT_FILES = {
     "pyproject.toml", "package.json", "Dockerfile", "docker-compose.yml",
 }
 ENTRY_FILE_NAMES = {
-    "main.py", "app.py", "manage.py", "routes.py", "models.py", "schemas.py",
+    "main.py", "app.py", "manage.py", "routes.py", "models.py", "schemas.py", "database.py", "agent_store.py", "agent_routes.py", "auth_routes.py", "report_routes.py",
     "server.js", "index.js", "App.tsx", "main.tsx",
 }
 TEXT_EXTENSIONS = (

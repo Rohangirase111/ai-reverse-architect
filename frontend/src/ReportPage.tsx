@@ -4,6 +4,12 @@ import "./ReportUi.css";
 import "./ReportPage.css";
 import { Card, EmptyNote, LabelTag } from "./ReportParts";
 import { DiagramView } from "./DiagramView";
+import {
+  generatedOf,
+  renderBuildGuide,
+  renderEndpointList,
+  renderTableSummary,
+} from "./GeneratedSections";
 import { downloadAgentReport } from "./agentApi";
 import type { AgentAnalysisResult, ReportFormat } from "./agentApi";
 
@@ -278,10 +284,16 @@ function renderDataFlow(result: AgentAnalysisResult): ReactNode {
 }
 
 function renderDatabase(result: AgentAnalysisResult): ReactNode {
+  // Only diagrams the model drew are called a guess. Tables from CREATE TABLE statements are not.
+  const modelGuess = (result.diagrams?.items ?? []).some(
+    (item) => item.kind === "data_model" && !(item.note ?? "").includes("CREATE TABLE"),
+  );
   return (
     <>
+      <h3>Tables found in the files that were read</h3>
+      {renderTableSummary(generatedOf(result)?.data_model)}
       {diagramBlock(result, "data_model", "No data model diagram was drawn for this report.")}
-      {(result.diagrams?.items ?? []).some((item) => item.kind === "data_model") && (
+      {modelGuess && (
         <p className="ra-muted">
           This diagram is the model's guess from the sources. Check it against the code before you rely on it.
         </p>
@@ -290,11 +302,12 @@ function renderDatabase(result: AgentAnalysisResult): ReactNode {
   );
 }
 
-function renderApi(): ReactNode {
+function renderApi(result: AgentAnalysisResult): ReactNode {
   return (
-    <EmptyNote>
-      API endpoints are not extracted in this version. Any calls the model drew are shown in the diagrams in sections 5 and 9, if present.
-    </EmptyNote>
+    <>
+      <h3>Endpoints found in the files that were read</h3>
+      {renderEndpointList(generatedOf(result)?.api_endpoints)}
+    </>
   );
 }
 
@@ -304,11 +317,9 @@ type DependencyItem = {
   source: string;
 };
 
-
 type WithDependencies = AgentAnalysisResult & {
   dependencies?: DependencyItem[];
 };
-
 
 // Lists the dependencies copied from requirements.txt or pyproject.toml. No AI is used for this list.
 function renderTech(result: AgentAnalysisResult): ReactNode {
@@ -334,6 +345,14 @@ function renderTech(result: AgentAnalysisResult): ReactNode {
 }
 
 function renderSecurity(result: AgentAnalysisResult): ReactNode {
+  const securityBlock = result.security as unknown as { status?: string; reason?: string } | null | undefined;
+  if (securityBlock?.status === "failed") {
+    return (
+      <EmptyNote>
+        The security reviewer did not finish in this run, so no concerns or edge cases were checked. Reason: {securityBlock.reason ?? "no reason given"}.
+      </EmptyNote>
+    );
+  }
   const concerns = result.security?.concerns ?? [];
   const edges = result.security?.edge_cases ?? [];
   return (
@@ -391,6 +410,8 @@ function renderBeginner(result: AgentAnalysisResult): ReactNode {
   const glossary = result.repository?.glossary ?? [];
   return (
     <>
+      <h3>Build guide for a similar system (template)</h3>
+      {renderBuildGuide(generatedOf(result)?.build_guide)}
       <h3>Reading order</h3>
       {order.length === 0 ? (
         <EmptyNote>No reading order was produced for this report.</EmptyNote>
@@ -482,9 +503,9 @@ function renderLimits(): ReactNode {
     <ul className="ra-list">
       <li>Only public website text and public GitHub files were read. Login pages, private repositories and CAPTCHA pages are not read.</li>
       <li>Labels show the model's and the validator's view. Check them against the code.</li>
-      <li>Diagrams are drawn by the model from the sources and are labelled inferred.</li>
+      <li>Diagrams drawn from the model are labelled inferred. Sequence, state and table diagrams are drawn from the run trace and the files that were read.</li>
       <li>Security items are potential concerns, not verified. This is not a penetration test.</li>
-      <li>Estimates, an API endpoint list, comparison with other apps, SQL generation and full UML or OpenAPI generation are not built.</li>
+      <li>The endpoint list comes from route decorators in the files that were read, so it may be incomplete. Function and class notes, estimates, comparison with other apps, SQL generation and full UML or OpenAPI generation are not built.</li>
       <li>The live server may sleep when idle, so the first run can be slow.</li>
     </ul>
   );
@@ -551,13 +572,11 @@ export function ReportPage({ result, onBack }: ReportPageProps) {
             ))}
           </div>
         </header>
-
         <h1 className="ra-report-title">Report for {result.app_name}</h1>
         <p className="ra-muted ra-noprint">
           In the print window, choose Save as PDF as the destination.
         </p>
         {messageText && <p className="ra-warning ra-noprint">{messageText}</p>}
-
         <nav className="ra-tabs ra-noprint" aria-label="Report sections">
           {SECTIONS.map((section, index) => (
             <button
@@ -570,7 +589,6 @@ export function ReportPage({ result, onBack }: ReportPageProps) {
             </button>
           ))}
         </nav>
-
         {SECTIONS.map((section, index) => (
           <section key={section.title} className="ra-panel" hidden={index !== activeIndex}>
             <Card title={`${index + 1}. ${section.title}`}>{section.render(result)}</Card>

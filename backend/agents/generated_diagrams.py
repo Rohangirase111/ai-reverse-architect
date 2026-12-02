@@ -1,16 +1,44 @@
-"""Turns the data-built sections into diagram items that the report page and the Markdown report already draw.
+"""Turns the data-built sections into diagram items that the report page and the Markdown report can draw.
 
-The page draws any item in result.diagrams.items whose kind is sequence, state or data_model.
-These items come from the run trace and from CREATE TABLE statements in the files that were read,
-not from the model's guess.
+Every item has a label, so the page never shows "Label missing":
+- sequence, state, data model and agent flow come from the run trace or the code: "observed".
+- the use case view comes from the users and journeys step, which is the model's reading: "inferred".
 """
+
+import re
 
 TRACE_NOTE = "drawn from the run trace, not the model's guess"
 TABLE_NOTE = "drawn from CREATE TABLE statements in the files that were read, not the model's guess"
+FLOW_NOTE = "the fixed pipeline in backend/agents/graph.py, drawn from the code, not the model's guess"
+USE_CASE_NOTE = (
+    "users and journeys found by the model from the sources. No lines are drawn, "
+    "because the sources do not say which user does which journey"
+)
+
+AGENT_FLOW = """flowchart TD
+  START(["Start"]) --> WEB["website_agent"]
+  START --> REPO["repository_agent"]
+  WEB --> GATE{"evidence_gate"}
+  REPO --> GATE
+  GATE -->|"no text read"| STOP(["Stop, no AI calls"])
+  GATE -->|"text read"| ARCH["architecture_analyst"]
+  ARCH --> JOUR["users_journeys_analyst"]
+  JOUR --> SEC["security_reviewer"]
+  SEC --> VAL["validator"]
+  VAL -->|"problems and attempts below 2"| ARCH
+  VAL -->|"otherwise"| SHOT["screenshot_reader, if screenshots"]
+  SHOT --> DRAW["diagram_drafter"]
+  DRAW --> DONE(["Finish"])
+"""
 
 
-def generated_diagram_items(generated: dict) -> list[dict]:
-    """Returns one item for each data-built diagram that exists. Returns nothing when the data is missing."""
+def _text(value, limit=70):
+    cleaned = " ".join(re.sub(r'["#;]', "'", str(value or "")).split())
+    return cleaned[:limit] or "unnamed"
+
+
+def generated_diagram_items(generated):
+    """Returns one labelled item for each data-built diagram that exists. Returns nothing when the data is missing."""
     generated = generated or {}
     items = []
     sequence = (generated.get("sequence") or {}).get("mermaid")
@@ -21,6 +49,7 @@ def generated_diagram_items(generated: dict) -> list[dict]:
                 "title": "Sequence diagram of this run",
                 "mermaid": sequence,
                 "note": TRACE_NOTE,
+                "label": "observed",
             }
         )
     state = (generated.get("state") or {}).get("mermaid")
@@ -31,6 +60,7 @@ def generated_diagram_items(generated: dict) -> list[dict]:
                 "title": "Step status diagram of this run",
                 "mermaid": state,
                 "note": TRACE_NOTE,
+                "label": "observed",
             }
         )
     model = generated.get("data_model") or {}
@@ -41,18 +71,59 @@ def generated_diagram_items(generated: dict) -> list[dict]:
                 "title": "Database tables found in the files that were read",
                 "mermaid": model["mermaid"],
                 "note": TABLE_NOTE,
+                "label": "observed",
             }
         )
     return items
 
 
-def merge_generated_diagrams(payload: dict) -> dict:
-    """Adds the generated items to payload['diagrams']['items'].
+def agent_flow_item():
+    """The analysis pipeline, drawn from the fixed graph in the code."""
+    return {
+        "kind": "agent_flow",
+        "title": "Agent flow of the analysis pipeline",
+        "mermaid": AGENT_FLOW,
+        "note": FLOW_NOTE,
+        "label": "observed",
+    }
 
-    An older item is replaced only when a generated item has the same kind.
-    If the model drew a kind that the data did not find, the model's item is kept and its label still says it is inferred.
+
+def use_case_item(journeys):
+    """Users and journeys as two groups. No lines are drawn, because the sources do not link them."""
+    items = [item for item in ((journeys or {}).get("items") or []) if isinstance(item, dict)]
+    actors = [item for item in items if item.get("kind") == "user"]
+    cases = [item for item in items if item.get("kind") == "journey"]
+    if not actors and not cases:
+        return None
+    lines = ["flowchart LR"]
+    if actors:
+        lines.append('  subgraph ACTORS["Users"]')
+        lines += [f'    U{n}["{_text(item.get("text"))}"]' for n, item in enumerate(actors, start=1)]
+        lines.append("  end")
+    if cases:
+        lines.append('  subgraph CASES["Journeys"]')
+        lines += [f'    J{n}(["{_text(item.get("text"))}"])' for n, item in enumerate(cases, start=1)]
+        lines.append("  end")
+    return {
+        "kind": "use_case",
+        "title": "Use case view: users and journeys",
+        "mermaid": "\n".join(lines),
+        "note": USE_CASE_NOTE,
+        "label": "inferred",
+    }
+
+
+def merge_generated_diagrams(payload):
+    """Adds the new items to payload['diagrams']['items'].
+
+    An older item is replaced only when a new item has the same kind.
+    If the model drew a kind that the new items do not cover, the model's item is kept and its label still says it is inferred.
     """
-    new_items = generated_diagram_items(payload.get("generated") or {})
+    new_items = generated_diagram_items(payload.get("generated"))
+    new_items.append(agent_flow_item())
+    use_case = use_case_item(payload.get("journeys"))
+    if use_case:
+        new_items.append(use_case)
     new_kinds = {item["kind"] for item in new_items}
     block = payload.get("diagrams")
     if not isinstance(block, dict):

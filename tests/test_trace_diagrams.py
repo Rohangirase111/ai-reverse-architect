@@ -66,19 +66,20 @@ def test_no_create_table_says_so_and_draws_nothing():
     assert result["mermaid"] is None
 
 
-def test_endpoints_come_from_route_decorators():
-    code = """
-@router.post("/api/v1/agent-analyses/form")
-def create():
-    pass
-
-@app.get('/health')
-def health():
-    pass
-"""
-    items = find_endpoints([code])
-    assert {"method": "POST", "path": "/api/v1/agent-analyses/form"} in items
-    assert {"method": "GET", "path": "/health"} in items
+def test_endpoints_get_the_prefix_of_their_own_file():
+    evidence = [
+        {
+            "source_reference": "https://github.com/o/r/blob/master/backend/api/auth_routes.py",
+            "text": 'auth_router = APIRouter(prefix="/api/v1/auth", tags=["Auth"])\n@auth_router.post("/register")\ndef register(): pass',
+        },
+        {
+            "source_reference": "https://github.com/o/r/blob/master/backend/main.py",
+            "text": '@app.get("/health")\ndef health(): pass',
+        },
+    ]
+    found = find_endpoints(evidence)
+    assert {"method": "POST", "path": "/api/v1/auth/register"} in found
+    assert {"method": "GET", "path": "/health"} in found
 
 
 def test_generated_sections_use_repository_text_and_dependencies():
@@ -94,6 +95,19 @@ def test_generated_sections_use_repository_text_and_dependencies():
     assert sections["state"]["mermaid"].startswith("stateDiagram-v2")
     assert sections["data_model"]["tables"] == ["users"]
     assert any("FastAPI" in step for step in sections["build_guide"]["steps"])
+
+
+def test_dependency_text_lines_are_used_for_the_build_guide():
+    data = {
+        "status": "complete",
+        "trace": TRACE,
+        "repository": {"evidence": []},
+        "website": {},
+        "dependencies": [{"text": "fastapi==0.143.2", "label": "observed", "source": "requirements.txt"}],
+    }
+    steps = build_generated_sections(data)["build_guide"]["steps"]
+    assert any("FastAPI" in step for step in steps)
+    assert not any("no dependency list was read" in step for step in steps)
 
 
 def test_payload_contains_generated_sections():

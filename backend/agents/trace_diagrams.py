@@ -46,7 +46,10 @@ _CREATE_TABLE = re.compile(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"\[]?(\
 _FOREIGN_KEY = re.compile(r'FOREIGN\s+KEY\s*\(\s*[`"\[]?(\w+)[`"\]]?\s*\)\s*REFERENCES\s+[`"\[]?(\w+)', re.IGNORECASE)
 _REFERENCES = re.compile(r'REFERENCES\s+[`"\[]?(\w+)', re.IGNORECASE)
 _COLUMN = re.compile(r'[`"\[]?(\w+)[`"\]]?(?:\s+([A-Za-z_]\w*))?', re.IGNORECASE)
-_ROUTE = re.compile(r"""@\s*[\w.]+\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']""", re.IGNORECASE)
+_ROUTE = re.compile(r"""@\s*[\w.]+\.(get|post|put|patch|delete)\(\s*["']([^"']*)["']""", re.IGNORECASE)
+_ROUTER_PREFIX = re.compile(r"""APIRouter\(\s*prefix\s*=\s*["']([^"']*)["']""")
+_BLOB_PATH = re.compile(r"/blob/[^/]+/(.+)$")
+_FILE_HEADER = re.compile(r"^File ([^\s:(]+)")
 _NOT_COLUMNS = {"PRIMARY", "FOREIGN", "UNIQUE", "CHECK", "CONSTRAINT", "KEY", "INDEX"}
 
 
@@ -56,6 +59,18 @@ def _clean(value, limit=70):
     if len(text) > limit:
         text = text[: limit - 3].rstrip() + "..."
     return text
+
+
+def _collect_strings(value, out):
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _collect_strings(item, out)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _collect_strings(item, out)
+    return out
 
 
 def _steps(trace):
@@ -214,14 +229,34 @@ def data_model(texts):
     }
 
 
-def find_endpoints(texts):
-    """Route decorators such as @router.post("/path") in the text that was read."""
+def _item_text(item):
+    return " ".join(_collect_strings(item, []))
+
+
+def _item_path(item):
+    """The repository path of one evidence item, from its GitHub link or its 'File ...' header."""
+    match = _BLOB_PATH.search(str(item.get("source_reference") or ""))
+    if match:
+        return match.group(1)
+    header = _FILE_HEADER.match(_item_text(item).strip())
+    return header.group(1) if header else ""
+
+
+def find_endpoints(evidence_items):
+    """Route decorators in the evidence that was read. Each route gets the prefix of its own file's APIRouter."""
+    by_file = {}
+    for item in evidence_items or []:
+        if isinstance(item, dict):
+            by_file.setdefault(_item_path(item), []).append(_item_text(item))
     found = []
-    for text in texts:
-        for match in _ROUTE.finditer(text):
-            item = {"method": match.group(1).upper(), "path": match.group(2)}
-            if item not in found:
-                found.append(item)
+    for texts in by_file.values():
+        prefix_match = _ROUTER_PREFIX.search(" ".join(texts))
+        prefix = prefix_match.group(1).rstrip("/") if prefix_match else ""
+        for text in texts:
+            for match in _ROUTE.finditer(text):
+                item = {"method": match.group(1).upper(), "path": f"{prefix}{match.group(2)}" or "/"}
+                if item not in found:
+                    found.append(item)
     return found
 
 
@@ -232,7 +267,7 @@ def _dependency_names(dependencies):
         if isinstance(item, str):
             name = item
         elif isinstance(item, dict):
-            for key in ("name", "package", "dependency"):
+            for key in ("text", "name", "package", "dependency"):
                 if isinstance(item.get(key), str):
                     name = item[key]
                     break
@@ -276,25 +311,14 @@ def beginner_steps(dependencies, endpoints, tables):
     ]
 
 
-def _collect_strings(value, out):
-    if isinstance(value, str):
-        out.append(value)
-    elif isinstance(value, dict):
-        for item in value.values():
-            _collect_strings(item, out)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            _collect_strings(item, out)
-    return out
-
-
 def build_generated_sections(data):
     """Builds every section that must come from data. Input keys: status, trace, repository, website, dependencies."""
     trace = data.get("trace") or []
     run_status = data.get("status")
-    texts = _collect_strings([data.get("repository"), data.get("website")], [])
+    repository = data.get("repository") or {}
+    texts = _collect_strings([repository, data.get("website")], [])
     model = data_model(texts)
-    endpoints = find_endpoints(texts)
+    endpoints = find_endpoints(repository.get("evidence") or [])
     sequence = sequence_diagram(trace, run_status)
     state = state_diagram(trace, run_status)
     return {
@@ -312,7 +336,7 @@ def build_generated_sections(data):
         "api_endpoints": {
             "items": endpoints,
             "message": None if endpoints else NO_ENDPOINT_MESSAGE,
-            "note": "Taken from route decorators in the files that were read. May be incomplete.",
+            "note": "Taken from route decorators in the files that were read, with the prefix of each file's router. May be incomplete.",
         },
         "build_guide": {
             "steps": beginner_steps(data.get("dependencies") or [], endpoints, model["tables"]),

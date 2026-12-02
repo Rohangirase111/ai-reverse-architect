@@ -7,7 +7,6 @@ START -> website_agent and repository_agent (in parallel)
       -> END
 """
 from langgraph.graph import END, START, StateGraph
-
 from backend.agents.architecture_agent import architecture_agent
 from backend.agents.common import trace_item
 from backend.agents.dependencies import read_dependencies
@@ -15,23 +14,19 @@ from backend.agents.journeys_agent import journeys_agent
 from backend.agents.repository_agent import repository_agent
 from backend.agents.security_agent import security_agent
 from backend.agents.state import MAX_ANALYST_ATTEMPTS, AgentState
+from backend.agents.trace_diagrams import build_generated_sections
 from backend.agents.validator_agent import validator_agent
 from backend.agents.website_agent import website_agent
 from backend.config import get_settings
 from backend.schemas.agent import AgentAnalysisRequest
-
 NO_EVIDENCE_MESSAGE = "No website or repository text was read, so no analysis was made."
 JOURNEYS_NODE = "users_journeys_analyst"
-
-
 def _failure_value(section: str, reason: str) -> object:
     if section == "analysis":
         return None
     if section == "validation":
         return {"passed": False, "problems": [], "error": reason}
     return {"status": "failed", "reason": reason}
-
-
 def _guard(step: str, section: str, agent):
     """If one agent raises, record the failure in the trace and let the other agents keep running."""
     def guarded(state: AgentState) -> dict:
@@ -44,28 +39,20 @@ def _guard(step: str, section: str, agent):
                 "trace": [trace_item(step, "failed", reason)],
             }
     return guarded
-
-
 def _counting(agent):
     """Counts how many times the Architecture Analyst has run."""
     def counted(state: AgentState) -> dict:
         update = agent(state)
         return {**update, "attempts": state.get("attempts", 0) + 1}
     return counted
-
-
 def _no_journeys(state: AgentState) -> dict:
     """Used only when a caller passes its own nodes without the users and journeys step. Adds nothing."""
     return {}
-
-
 def has_evidence(state: AgentState) -> bool:
     """True when at least one website or repository text item was read."""
     website = state.get("website") or {}
     repository = state.get("repository") or {}
     return bool(website.get("evidence")) or bool(repository.get("evidence"))
-
-
 def evidence_gate(state: AgentState) -> dict:
     """Runs after both reading branches. Stops the workflow when nothing was read."""
     if has_evidence(state):
@@ -80,12 +67,8 @@ def evidence_gate(state: AgentState) -> dict:
         "validation": {"passed": False, "checks_run": 0, "problems": [detail]},
         "trace": [trace_item("evidence_gate", "stopped", detail)],
     }
-
-
 def route_after_evidence(state: AgentState) -> str:
     return "architecture_analyst" if has_evidence(state) else END
-
-
 def default_nodes() -> dict:
     return {
         "website_agent": _guard("website_agent", "website", website_agent),
@@ -95,15 +78,11 @@ def default_nodes() -> dict:
         "security_reviewer": _guard("security_reviewer", "security", security_agent),
         "validator": _guard("validator", "validation", validator_agent),
     }
-
-
 def route_after_validation(state: AgentState) -> str:
     problems = (state.get("validation") or {}).get("problems", [])
     if problems and state.get("analysis") and state.get("attempts", 0) < MAX_ANALYST_ATTEMPTS:
         return "architecture_analyst"
     return END
-
-
 def build_agent_graph(nodes: dict | None = None):
     registry = dict(nodes) if nodes is not None else default_nodes()
     registry["architecture_analyst"] = _counting(registry["architecture_analyst"])
@@ -121,8 +100,6 @@ def build_agent_graph(nodes: dict | None = None):
     builder.add_edge("security_reviewer", "validator")
     builder.add_conditional_edges("validator", route_after_validation)
     return builder.compile()
-
-
 def _build_payload(app_name: str, final_state: dict) -> dict:
     analysis = final_state.get("analysis")
     validation = final_state.get("validation") or {
@@ -137,6 +114,16 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
     else:
         status = "complete_with_problems"
     settings = get_settings()
+    dependencies = read_dependencies(final_state.get("repository") or {})
+    generated = build_generated_sections(
+        {
+            "status": status,
+            "trace": final_state.get("trace", []),
+            "repository": final_state.get("repository"),
+            "website": final_state.get("website"),
+            "dependencies": dependencies,
+        }
+    )
     return {
         "app_name": app_name,
         "status": status,
@@ -148,10 +135,9 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
         "journeys": final_state.get("journeys"),
         "security": final_state.get("security"),
         "validation": validation,
-        "dependencies": read_dependencies(final_state.get("repository") or {}),
+        "dependencies": dependencies,
+        "generated": generated,
     }
-
-
 def run_agent_analysis(request: AgentAnalysisRequest, nodes: dict | None = None) -> dict:
     """Runs the whole workflow once and returns the payload used by the API route."""
     graph = build_agent_graph(nodes)

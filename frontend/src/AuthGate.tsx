@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import App from "./App";
 import { AuthPage } from "./AuthPage";
-import { fetchCurrentUser, logoutAccount, type AuthResponse, type AuthUser } from "./api";
+import { LandingPage } from "./LandingPage";
+import {
+  fetchCurrentUser,
+  logoutAccount,
+  type AuthResponse,
+  type AuthUser,
+} from "./api";
 
-// Shows the login screen first. After sign-in, it shows the existing app.
+// Signed-out visitors see the landing page first, then the sign-in form.
+// Signed-in users see the app, which opens on the dashboard.
 export function AuthGate() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checking, setChecking] = useState(true);
+  const [showSignIn, setShowSignIn] = useState(false);
 
   useEffect(() => {
     // Ask the backend whether a saved token is still valid.
@@ -26,6 +34,12 @@ export function AuthGate() {
     };
   }, []);
 
+  async function handleSignOut() {
+    await logoutAccount();
+    setUser(null);
+    setShowSignIn(false);
+  }
+
   if (checking) {
     return (
       <main className="auth-page">
@@ -35,22 +49,16 @@ export function AuthGate() {
   }
 
   if (!user) {
+    if (!showSignIn) {
+      return (
+        <LandingPage
+          onSignIn={() => setShowSignIn(true)}
+          onCreateAccount={() => setShowSignIn(true)}
+        />
+      );
+    }
     return <AuthPage onSignedIn={(auth: AuthResponse) => setUser(auth.user)} />;
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        className="auth-logout"
-        onClick={async () => {
-          await logoutAccount();
-          setUser(null);
-        }}
-      >
-        Log out
-      </button>
-      <App />
-    </>
-  );
+  return <App onSignOut={handleSignOut} />;
 }

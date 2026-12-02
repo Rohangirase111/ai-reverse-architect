@@ -2,6 +2,11 @@ import { getStoredToken } from "./api";
 
 const AGENT_API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
+// Limits shared with the backend. The backend checks them too.
+export const MAX_SCREENSHOTS = 10;
+export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_SCREENSHOT_TYPES: string[] = ["image/png", "image/jpeg", "image/webp"];
+
 export interface AgentTraceItem {
   step: string;
   status: string;
@@ -123,6 +128,50 @@ export interface ValidationResult {
   error?: string;
 }
 
+// Users, journeys and business rules. The counts shape is not yet checked against live output.
+export interface JourneyItem {
+  kind: string;
+  text: string;
+  label: string;
+  source: string;
+}
+
+export interface JourneysResult {
+  status: string;
+  items?: JourneyItem[];
+  counts?: Record<string, number>;
+  dropped?: number;
+}
+
+// Text read from screenshots. The item keys are checked against the screenshot agent output in a later step.
+export interface ScreenshotItem {
+  text: string;
+  label: string;
+  source: string;
+}
+
+export interface ScreenshotsResult {
+  status: string;
+  count: number;
+  items: ScreenshotItem[];
+  problems: string[];
+}
+
+// One Mermaid diagram. The label is always "inferred": the model drew it from the sources.
+export interface DiagramItem {
+  kind: string;
+  title: string;
+  mermaid: string;
+  label: string;
+  note: string;
+}
+
+export interface DiagramsResult {
+  status: string;
+  items: DiagramItem[];
+  problems: string[];
+}
+
 export interface AgentAnalysisResult {
   app_name: string;
   status: string;
@@ -133,6 +182,16 @@ export interface AgentAnalysisResult {
   analysis: AnalysisResult | null;
   security: SecurityResult | null;
   validation: ValidationResult | null;
+  journeys?: JourneysResult | null;
+  screenshots?: ScreenshotsResult | null;
+  diagrams?: DiagramsResult | null;
+}
+
+export interface SavedRunSummary {
+  id: number;
+  app_name: string;
+  status: string;
+  created_at: number;
 }
 
 export interface AgentAnalysisInput {
@@ -142,12 +201,48 @@ export interface AgentAnalysisInput {
   repoUrl: string;
 }
 
-export async function runAgentAnalysis(input: AgentAnalysisInput): Promise<AgentAnalysisResult> {
+export interface AgentAnalysisFormInput extends AgentAnalysisInput {
+  screenshots: File[];
+}
+
+export type ReportFormat = "markdown" | "json" | "manifest";
+
+const REPORT_FILES: Record<ReportFormat, { path: string; fileName: string }> = {
+  markdown: { path: "markdown", fileName: "report.md" },
+  json: { path: "json", fileName: "analysis.json" },
+  manifest: { path: "manifest", fileName: "manifest.json" },
+};
+
+function requireToken(): string {
   const token = getStoredToken();
   if (!token) {
-    throw new Error("Please log in to run an agent analysis.");
+    throw new Error("Please log in first.");
   }
+  return token;
+}
 
+async function readError(response: Response): Promise<string> {
+  let message = `The request failed with status ${response.status}.`;
+  try {
+    const data: unknown = await response.json();
+    if (typeof data === "object" && data !== null && "detail" in data && typeof data.detail === "string") {
+      message = data.detail;
+    }
+  } catch {
+    // Keep the default message when the error body is not JSON.
+  }
+  return message;
+}
+
+async function readAnalysisResponse(response: Response): Promise<AgentAnalysisResult> {
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  return (await response.json()) as AgentAnalysisResult;
+}
+
+export async function runAgentAnalysis(input: AgentAnalysisInput): Promise<AgentAnalysisResult> {
+  const token = requireToken();
   const body: Record<string, string> = {
     app_name: input.appName,
     description: input.description,
@@ -158,7 +253,6 @@ export async function runAgentAnalysis(input: AgentAnalysisInput): Promise<Agent
   if (input.repoUrl.trim()) {
     body.repo_url = input.repoUrl.trim();
   }
-
   const response = await fetch(`${AGENT_API_BASE_URL}/api/v1/agent-analyses`, {
     method: "POST",
     headers: {
@@ -167,19 +261,73 @@ export async function runAgentAnalysis(input: AgentAnalysisInput): Promise<Agent
     },
     body: JSON.stringify(body),
   });
+  return readAnalysisResponse(response);
+}
 
-  if (!response.ok) {
-    let message = `The analysis failed with status ${response.status}.`;
-    try {
-      const data: unknown = await response.json();
-      if (typeof data === "object" && data !== null && "detail" in data && typeof data.detail === "string") {
-        message = data.detail;
-      }
-    } catch {
-      // Keep the default message when the error body is not JSON.
-    }
-    throw new Error(message);
+// Sends the form with screenshots as multipart data. The browser sets the Content-Type header itself.
+export async function runAgentAnalysisForm(input: AgentAnalysisFormInput): Promise<AgentAnalysisResult> {
+  const token = requireToken();
+  const form = new FormData();
+  form.append("app_name", input.appName);
+  form.append("description", input.description);
+  if (input.websiteUrl.trim()) {
+    form.append("website_url", input.websiteUrl.trim());
   }
+  if (input.repoUrl.trim()) {
+    form.append("repo_url", input.repoUrl.trim());
+  }
+  for (const file of input.screenshots.slice(0, MAX_SCREENSHOTS)) {
+    form.append("screenshots", file);
+  }
+  const response = await fetch(`${AGENT_API_BASE_URL}/api/v1/agent-analyses/form`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  return readAnalysisResponse(response);
+}
 
-  return (await response.json()) as AgentAnalysisResult;
+export async function fetchSavedRuns(): Promise<SavedRunSummary[]> {
+  const token = requireToken();
+  const response = await fetch(`${AGENT_API_BASE_URL}/api/v1/agent-runs`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  return (await response.json()) as SavedRunSummary[];
+}
+
+export async function fetchSavedRun(runId: number): Promise<AgentAnalysisResult> {
+  const token = requireToken();
+  const response = await fetch(`${AGENT_API_BASE_URL}/api/v1/agent-runs/${runId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return readAnalysisResponse(response);
+}
+
+// Asks the server to format a finished result, then saves the file in the browser.
+// No AI call is made, so a download uses no Gemini quota.
+export async function downloadAgentReport(format: ReportFormat, result: AgentAnalysisResult): Promise<void> {
+  const token = requireToken();
+  const response = await fetch(`${AGENT_API_BASE_URL}/api/v1/agent-reports/${REPORT_FILES[format].path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(result),
+  });
+  if (!response.ok) {
+    throw new Error(await readError(response));
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = REPORT_FILES[format].fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

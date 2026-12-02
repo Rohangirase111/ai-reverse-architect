@@ -1,0 +1,148 @@
+.ra-report-title {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.6rem;
+  margin: 0 0 8px;
+}
+
+.ra-stat {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 2rem;
+  margin: 0;
+}
+
+.ra-hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ra-run-row {
+  margin-bottom: 12px;
+}
+
+.ra-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.ra-field span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ra-field input,
+.ra-field textarea {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+}
+
+.ra-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.ra-tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.ra-tab-active {
+  color: var(--text);
+  border-color: var(--purple);
+  background: var(--panel-2);
+}
+
+.ra-panel[hidden] {
+  display: none;
+}
+
+.ra-diagram {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.ra-diagram h3 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.ra-svg {
+  overflow-x: auto;
+}
+
+.ra-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.ra-code {
+  white-space: pre-wrap;
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-x: auto;
+}
+
+@media print {
+  .ra-noprint {
+    display: none !important;
+  }
+
+  .ra-panel[hidden] {
+    display: block !important;
+  }
+
+  .ra-page {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+  }
+
+  .ra-card,
+  .ra-diagram {
+    background: #ffffff !important;
+    border-color: #999999 !important;
+    break-inside: avoid;
+  }
+
+  .ra-page h1,
+  .ra-page h2,
+  .ra-page h3,
+  .ra-page p,
+  .ra-page li,
+  .ra-page span,
+  .ra-page strong {
+    color: #000000 !important;
+  }
+
+  .ra-svg svg {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  .ra-code {
+    background: #f2f2f2 !important;
+    color: #000000 !important;
+  }
+
+  .ra-tag {
+    border-color: #666666 !important;
+  }
+}

@@ -27,3 +27,10 @@ Items marked "not yet tested" have not been run end to end.
 - Website and GitHub analysis (roadmap steps 6 and 7).
 - LangGraph multi-agent pipeline (roadmap step 8).
 - Estimates, exports, deployment.
+## Unreleased: report pages, repository reader, architecture fix
+- Repository reader now reads the notebook (code and notes, no outputs), the CSV column line, and long files in chunks.
+- Architecture step accepts uncertainties returned as objects; they are turned into plain sentences.
+- New report pages: Dashboard, New report, Report (17 tabs), Settings, Landing page.
+- Removed old pages and unused helper files.
+- Tested: 259 pytest tests pass; frontend build passes; website-only run (Example Site Test) completed after one retry.
+- Not yet tested: Loan Approval repository run (notebook and CSV read).

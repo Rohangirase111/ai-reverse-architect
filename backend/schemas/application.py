@@ -1,8 +1,6 @@
-
 from enum import Enum
 from typing import Optional
 from backend.schemas.reconciliation import ReconciliationReport
-
 from pydantic import (
     BaseModel,
     Field,
@@ -15,6 +13,47 @@ def require_non_empty_text(value: str) -> str:
     if not value.strip():
         raise ValueError("Text must not be empty or whitespace-only.")
     return value.strip()
+
+
+# Keys that usually hold the sentence when the model returns an object.
+UNCERTAINTY_TEXT_KEYS = (
+    "text",
+    "description",
+    "statement",
+    "uncertainty",
+    "question",
+    "reason",
+    "note",
+    "message",
+)
+
+
+def uncertainty_to_sentence(item) -> str:
+    """Turn one uncertainty into plain text.
+
+    The model sometimes returns an object such as
+    {"text": "...", "label": "unknown"} instead of a string.
+    This keeps the sentence and drops the extra fields.
+    Empty items return an empty string, and the caller drops them.
+    """
+    if item is None:
+        return ""
+    if isinstance(item, str):
+        return item.strip()
+    if isinstance(item, dict):
+        for key in UNCERTAINTY_TEXT_KEYS:
+            value = item.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        parts = [
+            value.strip()
+            for key, value in item.items()
+            if key not in ("label", "source")
+            and isinstance(value, str)
+            and value.strip()
+        ]
+        return " ".join(parts)
+    return str(item).strip()
 
 
 class EvidenceSourceType(str, Enum):
@@ -183,7 +222,6 @@ class DataRelationship(BaseModel):
 class ApplicationModel(BaseModel):
     app_name: str
     purpose: Optional[str] = None
-
     technologies: list[str] = Field(default_factory=list)
     features: list[Feature] = Field(default_factory=list)
     components: list[Component] = Field(default_factory=list)
@@ -201,7 +239,8 @@ class ApplicationModel(BaseModel):
     data_relationships: list[DataRelationship] = Field(
         default_factory=list
     )
-        # Batch 3: Evidence reconciliation
+
+    # Batch 3: Evidence reconciliation
     reconciliation: Optional[ReconciliationReport] = None
 
     # Backward compatibility for older AI responses
@@ -212,11 +251,9 @@ class ApplicationModel(BaseModel):
             return value
 
         converted_features = []
-
         for index, feature in enumerate(value, start=1):
             if isinstance(feature, str):
                 name = require_non_empty_text(feature)
-
                 converted_features.append({
                     "feature_id": f"feature_{index}",
                     "name": name,
@@ -229,6 +266,23 @@ class ApplicationModel(BaseModel):
                 converted_features.append(feature)
 
         return converted_features
+
+    # The model sometimes returns uncertainties as objects.
+    # Turn each one into a plain sentence before the strict check.
+    @field_validator("uncertainties", mode="before")
+    @classmethod
+    def convert_uncertainties_to_text(cls, value):
+        if isinstance(value, (str, dict)):
+            value = [value]
+        if not isinstance(value, list):
+            return value
+
+        sentences = []
+        for item in value:
+            sentence = uncertainty_to_sentence(item)
+            if sentence:
+                sentences.append(sentence)
+        return sentences
 
     @field_validator("app_name")
     @classmethod
@@ -320,7 +374,6 @@ class ApplicationModel(BaseModel):
                     "Relationship references unknown source component "
                     f"'{relationship.source_id}'."
                 )
-
             if relationship.target_id not in available_component_ids:
                 raise ValueError(
                     "Relationship references unknown target component "
@@ -334,7 +387,6 @@ class ApplicationModel(BaseModel):
         available_screen_ids = {
             screen.screen_id for screen in self.screens
         }
-
         available_role_ids = {
             role.role_id for role in self.user_roles
         }
@@ -345,7 +397,6 @@ class ApplicationModel(BaseModel):
                     raise ValueError(
                         f"Workflow references unknown user role '{role_id}'."
                     )
-
             for step in workflow.steps:
                 for screen_id in step.screen_ids:
                     if screen_id not in available_screen_ids:
@@ -368,7 +419,6 @@ class ApplicationModel(BaseModel):
                     "Data relationship references unknown source entity "
                     f"'{relationship.source_entity_id}'."
                 )
-
             if relationship.target_entity_id not in available_entity_ids:
                 raise ValueError(
                     "Data relationship references unknown target entity "
@@ -376,6 +426,3 @@ class ApplicationModel(BaseModel):
                 )
 
         return self
-
-
-

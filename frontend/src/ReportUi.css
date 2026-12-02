@@ -1,0 +1,136 @@
+.ra-page {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  padding: 24px;
+}
+
+.ra-wrap {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.ra-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.ra-brand {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.ra-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ra-primary,
+.ra-ghost {
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 0.95rem;
+  cursor: pointer;
+  border: 1px solid var(--border);
+}
+
+.ra-primary {
+  background: var(--purple-2);
+  border-color: var(--purple-2);
+  color: #ffffff;
+}
+
+.ra-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ra-ghost {
+  background: transparent;
+  color: var(--text);
+}
+
+.ra-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.ra-card h2 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 1.15rem;
+  margin: 0 0 12px;
+}
+
+.ra-hero h1 {
+  font-family: var(--font-heading), sans-serif;
+  font-size: 2rem;
+  line-height: 1.25;
+  margin: 0 0 16px;
+}
+
+.ra-hero p,
+.ra-muted {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.ra-list {
+  padding-left: 20px;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.ra-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.ra-tag {
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+  margin-right: 8px;
+}
+
+.ra-tag-observed {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+.ra-tag-inferred {
+  color: var(--purple);
+  border-color: var(--purple);
+}
+
+.ra-tag-muted {
+  color: var(--muted);
+}
+
+.ra-empty {
+  color: var(--muted);
+  font-style: italic;
+  line-height: 1.6;
+}
+
+.ra-warning {
+  color: var(--red);
+  line-height: 1.6;
+}
+
+@media (max-width: 720px) {
+  .ra-page {
+    padding: 16px;
+  }
+}

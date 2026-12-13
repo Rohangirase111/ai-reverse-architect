@@ -24,6 +24,7 @@ class AgentState(TypedDict, total=False):
     repository: dict
     analysis: dict | None
     journeys: dict
+    system_flow: dict
     security: dict
     validation: dict
     # Each parallel branch appends its own trace lines. operator.add joins them.

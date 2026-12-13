@@ -266,6 +266,11 @@ function renderDataFlow(result: AgentAnalysisResult): ReactNode {
     <>
       {diagramBlock(result, "sequence", "No sequence diagram was drawn for this report.")}
       {diagramBlock(result, "state", "No state diagram was drawn for this report.")}
+      <h3>Target system: how it is built (inferred)</h3>
+      <p className="ra-muted">These diagrams describe the system you entered, as its own files and README describe it. The model inferred them, each step cites its source, and they are not a live trace. Check them before you rely on them.</p>
+      {diagramBlock(result, "target_sequence", "The target sequence was not drawn. The system flow step may have failed or found no usable text. See section 16.")}
+      {diagramBlock(result, "target_state", "The target states were not drawn. See section 16.")}
+      {diagramBlock(result, "target_dataflow", "The target data flow was not drawn. See section 16.")}
       <h3>Steps from the repository</h3>
       {flow.length === 0 ? (
         <EmptyNote>No repository flow was produced for this report.</EmptyNote>

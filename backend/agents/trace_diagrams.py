@@ -16,6 +16,7 @@ PARTICIPANT_NAMES = {
     "evidence_gate": "Evidence gate",
     "architecture_analyst": "Architecture analyst",
     "users_journeys_analyst": "Journeys analyst",
+    "system_flow_analyst": "Target system analyst",
     "security_reviewer": "Security reviewer",
     "validator": "Validator",
     "diagram_drafter": "Diagram drafter",

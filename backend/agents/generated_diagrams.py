@@ -7,6 +7,8 @@ Every item has a label, so the page never shows "Label missing":
 
 import re
 
+from backend.agents.system_flow_diagrams import system_flow_items
+
 TRACE_NOTE = "drawn from the run trace, not the model's guess"
 TABLE_NOTE = "drawn from CREATE TABLE statements in the files that were read, not the model's guess"
 FLOW_NOTE = "the fixed pipeline in backend/agents/graph.py, drawn from the code, not the model's guess"
@@ -46,7 +48,7 @@ def generated_diagram_items(generated):
         items.append(
             {
                 "kind": "sequence",
-                "title": "Sequence diagram of this run",
+                "title": "How this analysis ran: sequence (AI Reverse Architect)",
                 "mermaid": sequence,
                 "note": TRACE_NOTE,
                 "label": "observed",
@@ -57,7 +59,7 @@ def generated_diagram_items(generated):
         items.append(
             {
                 "kind": "state",
-                "title": "Step status diagram of this run",
+                "title": "How this analysis ran: step status (AI Reverse Architect)",
                 "mermaid": state,
                 "note": TRACE_NOTE,
                 "label": "observed",
@@ -132,6 +134,7 @@ def merge_generated_diagrams(payload):
     """
     new_items = generated_diagram_items(payload.get("generated"))
     new_items.append(agent_flow_item())
+    new_items.extend(system_flow_items(payload.get("system_flow")))
     use_case = use_case_item(payload.get("journeys"))
     if use_case:
         new_items.append(use_case)

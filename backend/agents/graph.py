@@ -11,6 +11,7 @@ from backend.agents.architecture_agent import architecture_agent
 from backend.agents.common import trace_item
 from backend.agents.dependencies import read_dependencies
 from backend.agents.journeys_agent import journeys_agent
+from backend.agents.system_flow_agent import system_flow_agent
 from backend.agents.repository_agent import repository_agent
 from backend.agents.security_agent import security_agent
 from backend.agents.state import MAX_ANALYST_ATTEMPTS, AgentState
@@ -21,6 +22,7 @@ from backend.config import get_settings
 from backend.schemas.agent import AgentAnalysisRequest
 NO_EVIDENCE_MESSAGE = "No website or repository text was read, so no analysis was made."
 JOURNEYS_NODE = "users_journeys_analyst"
+SYSTEM_FLOW_NODE = "system_flow_analyst"
 def _failure_value(section: str, reason: str) -> object:
     if section == "analysis":
         return None
@@ -45,6 +47,11 @@ def _counting(agent):
         update = agent(state)
         return {**update, "attempts": state.get("attempts", 0) + 1}
     return counted
+def _no_system_flow(state: AgentState) -> dict:
+    """Used only when a caller passes its own nodes without the target system step. Adds nothing."""
+    return {}
+
+
 def _no_journeys(state: AgentState) -> dict:
     """Used only when a caller passes its own nodes without the users and journeys step. Adds nothing."""
     return {}
@@ -75,6 +82,7 @@ def default_nodes() -> dict:
         "repository_agent": _guard("repository_agent", "repository", repository_agent),
         "architecture_analyst": _guard("architecture_analyst", "analysis", architecture_agent),
         JOURNEYS_NODE: _guard(JOURNEYS_NODE, "journeys", journeys_agent),
+        SYSTEM_FLOW_NODE: _guard(SYSTEM_FLOW_NODE, "system_flow", system_flow_agent),
         "security_reviewer": _guard("security_reviewer", "security", security_agent),
         "validator": _guard("validator", "validation", validator_agent),
     }
@@ -87,6 +95,7 @@ def build_agent_graph(nodes: dict | None = None):
     registry = dict(nodes) if nodes is not None else default_nodes()
     registry["architecture_analyst"] = _counting(registry["architecture_analyst"])
     registry.setdefault(JOURNEYS_NODE, _no_journeys)
+    registry.setdefault(SYSTEM_FLOW_NODE, _no_system_flow)
     builder = StateGraph(AgentState)
     for name, agent in registry.items():
         builder.add_node(name, agent)
@@ -96,7 +105,8 @@ def build_agent_graph(nodes: dict | None = None):
     builder.add_edge(["website_agent", "repository_agent"], "evidence_gate")
     builder.add_conditional_edges("evidence_gate", route_after_evidence)
     builder.add_edge("architecture_analyst", JOURNEYS_NODE)
-    builder.add_edge(JOURNEYS_NODE, "security_reviewer")
+    builder.add_edge(JOURNEYS_NODE, SYSTEM_FLOW_NODE)
+    builder.add_edge(SYSTEM_FLOW_NODE, "security_reviewer")
     builder.add_edge("security_reviewer", "validator")
     builder.add_conditional_edges("validator", route_after_validation)
     return builder.compile()
@@ -133,6 +143,7 @@ def _build_payload(app_name: str, final_state: dict) -> dict:
         "repository": final_state.get("repository"),
         "analysis": analysis,
         "journeys": final_state.get("journeys"),
+        "system_flow": final_state.get("system_flow"),
         "security": final_state.get("security"),
         "validation": validation,
         "dependencies": dependencies,

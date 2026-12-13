@@ -38,6 +38,7 @@ class AgentAnalysisResponse(BaseModel):
     analysis: dict[str, Any] | None = None
     # Users, journeys and business rules. Without this field the value was dropped before saving.
     journeys: dict[str, Any] | None = None
+    system_flow: dict[str, Any] | None = None
     security: dict[str, Any] | None = None
     validation: dict[str, Any] | None = None
     # Added after the graph: screenshot readings and drawn diagrams. None when not requested.
